@@ -12,7 +12,6 @@
         "@reduxjs/toolkit": "^2.2.7",
         "@tanstack/react-query": "^4.20.9",
         "@tanstack/react-query-devtools": "^4.20.9",
-        "@testing-library/react": "^11.0.4",
         "axios": "^1.23.0",
         "formik": "^2.2.9",
         "i18next": "^23.7.16",
@@ -29,7 +28,6 @@
         "react-uuid": "^2.0.0",
         "redux-persist": "^6.0.0",
         "redux-thunk": "^3.1.0",
-        "typescript": "^4.4.4",
         "usehooks-ts": "^2.10.0",
         "workbox-core": "^5.1.4",
         "workbox-expiration": "^5.1.4",
@@ -57,29 +55,21 @@
     },
     "devDependencies": {
         "@testing-library/jest-dom": "^8.0.0",
-        "@types/i18next-browser-languagedetector": "^2.0.2",
+        "@testing-library/react": "^11.2.7",
         "@types/loadable__component": "^5.13.4",
         "@types/lodash": "^4.14.176",
+        "@types/node": "22.15.30",
         "@types/react": "^18.3.1",
         "@types/react-dom": "^18.3.0",
-        "@types/react-redux": "^7.1.22",
         "depcheck": "^1.4.7",
         "gh-pages": "^6.1.1",
         "jsdom": "^31.3.0",
+        "typescript": "4.9.5",
         "vitest": "^5.1.2"
     },
     "eslintConfig": {
         "extends": "react-app"
     },
-    "plugins": [
-        "babel-plugin-styled-components",
-        [
-            "@babel/plugin-proposal-class-properties",
-            {
-                "loose": true
-            }
-        ]
-    ],
     "browserslist": {
         "production": [
             ">0.2%",
