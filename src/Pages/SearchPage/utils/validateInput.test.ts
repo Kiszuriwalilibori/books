@@ -1,5 +1,16 @@
+/*
+ * Testy sprawdzają:
+ * - poprawność walidacji pustych i prawidłowo sformatowanych pól wyszukiwania,
+ * - zgłaszanie błędów walidacji dla zbyt krótkiego inputu (min. 2 znaki),
+ * - brak znaków alfanumerycznych w inputcie,
+ * - input składający się wyłącznie z białych znaków,
+ * - input ze spacjami na początku/końcu,
+ * - niedozwolone znaki specjalne (np. `<script>`),
+ * - agregację błędów dla wielu pól jednocześnie.
+ */
 import { validateInput } from "./validateInput";
 import { SearchPageField } from "./model";
+import { describe, it, expect } from "vitest";
 
 describe("validateInput with detailed validation", () => {
     it("should return valid result for empty fields", () => {

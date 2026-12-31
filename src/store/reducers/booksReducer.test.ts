@@ -1,7 +1,15 @@
+/*
+ * Testy sprawdzają:
+ * - zapiswanie poprawnej tablicy książek oraz zresetowanie filtra i sortowania,
+ * - ignorowanie nieprawidłowych payloadów akcji storeBooks (null, undefined, nie-tablica, obiekt),
+ * - usuwanie książki o istniejącym id oraz ignorowanie nieprawidłowych id (null, undefined, pusty ciąg, brakujący id),
+ * - odporność reducera na uszkodzony stan (books niebędący tablicą lub nullem).
+ */
 import { configureStore } from "@reduxjs/toolkit";
 import booksReducer, { initialState } from "./booksReducer";
 import { storeBooks, removeBook } from "../actionCreators";
 import { BooksState } from "types";
+import { describe, it, expect, beforeEach } from "vitest";
 
 describe("booksReducer", () => {
     let store: any;

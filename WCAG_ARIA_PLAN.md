@@ -12,11 +12,6 @@
 
 ## PART 1: Components - Navigation & Layout
 
-### src/components/ErrorMessage.tsx
-
-- ✅ role="alert" jest obecny na AlertBox
-- ❌ Brak aria-live dla dynamicznych błędów
-
 ### src/components/SkipLink.tsx
 
 - ✅ Poprawna implementacja skip link
@@ -27,25 +22,12 @@
 - ✅ aria-label na NavigationContainer
 - ❌ Brak aria-current="page" na aktywnych elementach nawigacji
 
-### src/components/NavigationFactory/FiltersVisibilityToggler.tsx
-
-- ❌ Brak aria-expanded na przycisku przełączającym widoczność filtrów
-- ❌ Brak aria-controls wskazującego na obszar filtrów
-
 ### src/components/NavigationFactory/Pagination/Pagination.tsx
 
 - ✅ Komponent MUI Pagination automatycznie dodaje odpowiednie ARIA
 - ❌ Brak aria-label na kontenerze paginacji
 
 ## PART 2: Components - Forms & Validation
-
-### src/components/ValidationAlert/ValidationAlert.tsx
-
-- ✅ role="alert" na StyledAlert
-- ✅ aria-label na IconButton (close)
-- ✅ aria-label na IconButton (toggle)
-- ❌ Brak aria-expanded na przycisku toggle (ExpandMore/ExpandLess)
-- ❌ Brak aria-controls wskazującego na Collapse
 
 ### src/pages/SearchPage/components/SearchField.tsx
 
@@ -170,10 +152,6 @@
 
 - ❌ Brak aria-required dla pól wymaganych
 - ❌ Brak aria-errormessage dla błędów walidacji
-
-### Stantery
-
-- ❌ Brak aria-pressed dla przełączników (FiltersVisibilityToggler)
 
 ### Progres
 

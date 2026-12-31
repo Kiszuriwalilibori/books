@@ -8,131 +8,131 @@ The Google Books Finder is a React-based web application that demonstrates profi
 
 ## Objective of this project
 
--   Demonstrate knowledge of React, Redux, Router, Material UI
--   Be a a playground for exercising a.m. technologies
--   permit finding books in GoogleBooks database
+- Demonstrate knowledge of React, Redux, Router, Material UI
+- Be a a playground for exercising a.m. technologies
+- permit finding books in GoogleBooks database
 
 ### Features
 
--   Search for books by author, title, keywords or category
--   Filter and sort search results
--   Save favorite books locally
--   Remove books from the favorites list
--   View detailed information about each book
--   Redirect to an online bookstore for purchase
+- Search for books by author, title, keywords or category
+- Filter and sort search results
+- Save favorite books locally
+- Remove books from the favorites list
+- View detailed information about each book
+- Redirect to an online bookstore for purchase
 
 ### Tech
 
--   **ReactJS**: User interface building
--   **Redux Toolkit**: State management
--   **React Router**: Navigation handling
--   **Material UI**: Pre-designed UI components
--   **TypeScript**: Static typing for improved code quality
--   **Jest & React Testing Library**: Unit and integration testing
--   **Webpack**: Asset bundling (managed by Create React App)
--   **SASS/SCSS**: Enhanced styling capabilities
--   **ESLint**: Code linting
--   **Prettier**: Code formatting
--   **Git**: Version control system
+- **ReactJS**: User interface building
+- **Redux Toolkit**: State management
+- **React Router**: Navigation handling
+- **Material UI**: Pre-designed UI components
+- **TypeScript**: Static typing for improved code quality
+- **Jest & React Testing Library**: Unit and integration testing
+- **Webpack**: Asset bundling (managed by Create React App)
+- **SASS/SCSS**: Enhanced styling capabilities
+- **ESLint**: Code linting
+- **Prettier**: Code formatting
+- **Git**: Version control system
 
 ### Project Structure
 
--   `/src`: Main source code directory
-    -   `/components`: Reusable UI components
-    -   `/hooks`: Custom React hooks
-    -   `/pages`: Page-level components
-    -   `/redux`: Redux store, slices, and actions
-    -   `/styles`: Global styles and theme configuration
-    -   `/types`: TypeScript type definitions
-    -   `/utils`: Utility functions and helpers
+- `/src`: Main source code directory
+    - `/components`: Reusable UI components
+    - `/hooks`: Custom React hooks
+    - `/pages`: Page-level components
+    - `/redux`: Redux store, slices, and actions
+    - `/styles`: Global styles and theme configuration
+    - `/types`: TypeScript type definitions
+    - `/utils`: Utility functions and helpers
 
 ### Installation
 
--   Not required. Just open index.html in the browser
+- Not required. Just open index.html in the browser
 
 ### Browser limitations
 
--   No suppport provided for Opera Mini
--   IE latest version is working yet with errors in rendering
+- No suppport provided for Opera Mini
+- IE latest version is working yet with errors in rendering
 
 ### Version
 
 #### 1.0.0
 
--   initial
+- initial
 
 #### 1.1.0
 
--   styled components removed totally. Only CSS and Material UI responsoble for styling
--   more components defined as child of Material UI basic components
--   pagination is connected directly to store
--   get-books fn connected directly to store (imports store and uses its dispatch directly) then Search is
-    purely containter
+- styled components removed totally. Only CSS and Material UI responsoble for styling
+- more components defined as child of Material UI basic components
+- pagination is connected directly to store
+- get-books fn connected directly to store (imports store and uses its dispatch directly) then Search is
+  purely containter
 
 #### 1.2.0
 
--   get-books function rewritten to avoid try/catch large loops
--   line spacing style in buttons rederfined for IE 11
+- get-books function rewritten to avoid try/catch large loops
+- line spacing style in buttons rederfined for IE 11
 
 #### 1.2.1
 
--   more tooltips
--   initiated full
+- more tooltips
+- initiated full
 
 #### 1.2.2
 
--   full information about given books is implemented
--   hover on table rows
--   better desktop navagability
--   hover on moreinfo and remove buttons styled
+- full information about given books is implemented
+- hover on table rows
+- better desktop navagability
+- hover on moreinfo and remove buttons styled
 
 #### 1.2.3
 
--   buttons in Search Section are visible forom the beginning, but inactive
--   fetching books now in WebWorker
+- buttons in Search Section are visible forom the beginning, but inactive
+- fetching books now in WebWorker
 
 ### 1.2.4
 
--   new functionality showing book details
--   combined reducers
+- new functionality showing book details
+- combined reducers
 
 ### 1.2.5
 
--   fixed bug with jumping buttons
--   fixed bug with jumping width due to scroll presence
+- fixed bug with jumping buttons
+- fixed bug with jumping width due to scroll presence
 
 ### 1.3.0
 
--   local storage implemented
--   generally revised code
+- local storage implemented
+- generally revised code
 
 ### 1.3.1
 
--   better variable naming, some old code removed
+- better variable naming, some old code removed
 
 ### 1.3.2
 
--   reordered files to reflect pages structure
+- reordered files to reflect pages structure
 
 ### 1.3.3
 
--   004 fixed
--   002 fixed
--   005 fixed
--   006 rejected
--   009 fixed
--   013 fixed
--   014 fixed
--   016 fixed
+- 004 fixed
+- 002 fixed
+- 005 fixed
+- 006 rejected
+- 009 fixed
+- 013 fixed
+- 014 fixed
+- 016 fixed
 
 ### 1.3.4
 
--   003 fixed
--   017 fixed
+- 003 fixed
+- 017 fixed
 
 ### 1.3.5
 
--   019 fixed
+- 019 fixed
 
 ### 1.3.6
 
@@ -140,67 +140,67 @@ Routing elements rewritten with rendering props pattern
 
 ### 1.3.7
 
--   020 fixed besides, operations with search fields are more compact
+- 020 fixed besides, operations with search fields are more compact
 
 ### 1.3.8
 
--   022 fixed
--   025 fixed
+- 022 fixed
+- 025 fixed
 
 ### 1.3.9
 
--   023 fixed
+- 023 fixed
 
 ### 1.4.0
 
--   001 rejected
--   008 rejected
--   027 fixed
+- 001 rejected
+- 008 rejected
+- 027 fixed
 
 ### 1.4.1
 
--   024 fixed
+- 024 fixed
 
 ### 1.4.2
 
--   021 fixed
+- 021 fixed
 
 ### 1.4.3
 
--   028 declined
--   036 fixed
+- 028 declined
+- 036 fixed
 
 ### 1.4.4
 
--   035 fixed, old files removed
+- 035 fixed, old files removed
 
 ### 1.4.5
 
--   40 solved
--   42 solved
+- 40 solved
+- 42 solved
 
 ### 1.4.8
 
--   redirect replaced with navigate for simplicity
--   no more button dataset related functionalities
--   names with "individualBook' replaced with "details"
--   alert functionality now with notistack for simplicity
--   some folders rearranged
+- redirect replaced with navigate for simplicity
+- no more button dataset related functionalities
+- names with "individualBook' replaced with "details"
+- alert functionality now with notistack for simplicity
+- some folders rearranged
 
 ### 1.4.9
 
--   Connecting Page eliminated, progress now directly on component.
--   NotFoundPage removed - error page does its job.
--   fetchBooksfrom Api now is a hook useFetchBooks.
--   on search page buttons disactivate on loading
+- Connecting Page eliminated, progress now directly on component.
+- NotFoundPage removed - error page does its job.
+- fetchBooksfrom Api now is a hook useFetchBooks.
+- on search page buttons disactivate on loading
 
 ### 1.5.0
 
--   Generally revised
--   Better error handling
--   Improved responsibility of table
--   Some files renamed
--   more strict typing
+- Generally revised
+- Better error handling
+- Improved responsibility of table
+- Some files renamed
+- more strict typing
 
 ### 1.5.2
 
@@ -237,30 +237,30 @@ fixed sorting and sorting test
 
 fix(ValidationAlert): improve styling and alignment consistency
 
--   Remove blue background and text color from requirements section
--   Change error text color from red to default black
--   Fix vertical alignment to be consistent across all sections
--   Align bullet points under Info icon in both middle and bottom sections
--   Remove duplicate padding that caused misalignment in field errors section
--   Add missing margin-bottom to align the last section correctly
--   The validation alert now has uniform appearance with consistent spacing
-    and professional black text throughout all sections.
+- Remove blue background and text color from requirements section
+- Change error text color from red to default black
+- Fix vertical alignment to be consistent across all sections
+- Align bullet points under Info icon in both middle and bottom sections
+- Remove duplicate padding that caused misalignment in field errors section
+- Add missing margin-bottom to align the last section correctly
+- The validation alert now has uniform appearance with consistent spacing
+  and professional black text throughout all sections.
 
 ### 1.5.12
 
--   fixed sorting
--   updated sorting test
--   new selectors to replace creation in component
--   installed depcheck
--   unused imports cleared
+- fixed sorting
+- updated sorting test
+- new selectors to replace creation in component
+- installed depcheck
+- unused imports cleared
 
 ### 1.5.13
 
--   046 fixed
+- 046 fixed
 
 ### 1.5.14
 
--   007 partially fixed (book not found errors and not all)
+- 007 partially fixed (book not found errors and not all)
 -
 
 ### 1.5.15
@@ -271,43 +271,42 @@ fix(ValidationAlert): improve styling and alignment consistency
 
 feat: implement comprehensive internationalization (i18n) system
 
--   Add react-i18next configuration with Polish and English translations
--   Create organized translation structure with semantic namespacing:
+- Add react-i18next configuration with Polish and English translations
+- Create organized translation structure with semantic namespacing:
+    - app: application-level messages
+    - actions: user interface actions
+    - bookDetails: book information labels
+    - searchPage/booksPage/detailsPage: page-specific content
+    - validation: form validation messages and rules
+    - favorites: favorites management
+    - common: shared UI elements
 
-    -   app: application-level messages
-    -   actions: user interface actions
-    -   bookDetails: book information labels
-    -   searchPage/booksPage/detailsPage: page-specific content
-    -   validation: form validation messages and rules
-    -   favorites: favorites management
-    -   common: shared UI elements
+- Internationalize all user-facing text across components:
+    - Search functionality and form validation
+    - Book details and metadata display
+    - Navigation and action buttons
+    - Error messages and loading states
+    - Favorites management dialogs
 
--   Internationalize all user-facing text across components:
+- Improve validation system with translated error messages:
+    - Separate ruleDescriptions from errorMessages for clarity
+    - Support for parameterized translations
+    - Consistent error reporting in console and UI
 
-    -   Search functionality and form validation
-    -   Book details and metadata display
-    -   Navigation and action buttons
-    -   Error messages and loading states
-    -   Favorites management dialogs
-
--   Improve validation system with translated error messages:
-
-    -   Separate ruleDescriptions from errorMessages for clarity
-    -   Support for parameterized translations
-    -   Consistent error reporting in console and UI
-
--   Maintain backward compatibility while establishing scalable i18n architecture
+- Maintain backward compatibility while establishing scalable i18n architecture
 
 ### 1.6.1
 
 Enhance i18n support and error handling in book fetching functionality
 
--   Add new translations for search criteria and error messages
--   Improve error catching and display of network-related errors
--   Include entries for book labels and keywords
--   Implement messages for successful data fetching and no results scenarios
--   Update both Polish (pl) and English (en) translation files
--   Refactor useFetchBooks hook to use i18n translations
+- Add new translations for search criteria and error messages
+- Improve error catching and display of network-related errors
+- Include entries for book labels and keywords
+- Implement messages for successful data fetching and no results scenarios
+- Update both Polish (pl) and English (en) translation files
+- Refactor useFetchBooks hook to use i18n translations
+
+### 1.6.2
 
 ### Todos
 

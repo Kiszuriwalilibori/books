@@ -1,3 +1,8 @@
+/*
+ * Testy sprawdzają:
+ * - filtrowanie książek po polach tekstowych i tablicowych (字符串y i obiekty),
+ * - obsługę wielu filtrów oraz przypadków brzegowych i błędnych danych wejściowych.
+ */
 import { filtrate } from "tableHelpers";
 import { BooksState, FilteringCondition, Book } from "types";
 
