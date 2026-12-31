@@ -286,10 +286,10 @@ describe("sorting function", () => {
             {
                 id: "7",
                 title: "Complex Book",
-                authors: ["Simple Author", { name: "Complex Author" }] as (string | { [key: string]: string })[],
+                authors: ["Simple Author", { name: "Complex Author" }],
                 publishedDate: "2023",
                 language: "en",
-                categories: ["Simple Category", { name: "Complex Category" }] as (string | { [key: string]: string })[],
+                categories: ["Simple Category", { name: "Complex Category" }],
                 subtitle: "Testing complex structures",
             },
         ];
