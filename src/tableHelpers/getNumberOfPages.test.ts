@@ -1,6 +1,12 @@
+/*
+ * Testy sprawdzają:
+ * - poprawność obliczania liczby stron dla różnych rozmiarów tablicy książek (w tym przypadki brzegowe i wydajność),
+ * - zachowanie funkcji getNumberOfPages przy użyciu正确nych typów i konfiguracji.
+ */
 import { getNumberOfPages } from "./getNumberOfPages";
 import { BooksState } from "types";
 import { ITEMS_PER_PAGE } from "config";
+import { describe, it, expect } from "vitest";
 
 describe("getNumberOfPages function", () => {
     // Helper function to create mock books array

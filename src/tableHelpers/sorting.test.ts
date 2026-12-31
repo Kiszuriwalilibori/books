@@ -1,5 +1,6 @@
 import { sorting } from "./sorting";
 import { Book } from "types";
+import { describe, it, expect } from "vitest";
 
 describe("sorting function", () => {
     const books: Book[] = [

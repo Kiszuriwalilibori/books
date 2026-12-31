@@ -5,6 +5,7 @@
  */
 import { filtrate } from "tableHelpers";
 import { BooksState, FilteringCondition, Book } from "types";
+import { describe, it, expect } from "vitest";
 
 describe("filtrate function", () => {
     const books: BooksState["books"] = [

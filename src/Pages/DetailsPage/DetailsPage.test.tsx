@@ -1,3 +1,8 @@
+/*
+ * Testy sprawdzają:
+ * - poprawne renderowanie szczegółów książki po pomyślnym załadowaniu danych,
+ * - obsługę błędów sieci, braku danych, trybu offline oraz brakującego URL.
+ */
 // @vitest-environment jsdom
 import type { ReactNode } from "react";
 import { describe, it, expect, beforeEach, vi } from "vitest";

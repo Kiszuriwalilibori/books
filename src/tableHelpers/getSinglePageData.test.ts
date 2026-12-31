@@ -1,6 +1,12 @@
+/*
+ * Testy sprawdzają:
+ * - poprawność wyodrębniania pojedynczej strony danych z dużych tablic książek (w tym przypadki brzegowe i wydajność),
+ * - zachowanie funkcji getSinglePageData przy różnych indeksach i rozmiarach danych wejściowych.
+ */
 import { getSinglePageData } from "./getSinglePageData";
 import { BooksState } from "types";
 import { ITEMS_PER_PAGE } from "config";
+import { describe, it, expect } from "vitest";
 
 describe("getSinglePageData function", () => {
     // Helper function to create mock books array
