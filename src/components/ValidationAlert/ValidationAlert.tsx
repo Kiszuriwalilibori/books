@@ -42,7 +42,7 @@ const ValidationAlert = (props: Props) => {
 
                     <FlexGapBox>
                         {hasDetailedErrors && (
-                            <IconButton size="small" onClick={handleToggleExpanded} aria-label={expanded ? t("validation.hideDetails") : t("validation.showDetails")}>
+                            <IconButton size="small" onClick={handleToggleExpanded} aria-label={expanded ? t("validation.hideDetails") : t("validation.showDetails")} aria-expanded={expanded} aria-controls="validation-details">
                                 {expanded ? <ExpandLess /> : <ExpandMore />}
                             </IconButton>
                         )}
@@ -55,7 +55,7 @@ const ValidationAlert = (props: Props) => {
                 </FlexBox>
 
                 {hasDetailedErrors && (
-                    <Collapse in={expanded} timeout="auto" unmountOnExit>
+                    <Collapse id="validation-details" in={expanded} timeout="auto" unmountOnExit>
                         <SectionDivider>
                             <Typography variant="subtitle2" gutterBottom>
                                 <StyledInfoIcon fontSize="small" />

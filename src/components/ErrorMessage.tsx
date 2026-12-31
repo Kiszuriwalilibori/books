@@ -14,7 +14,7 @@ const ErrorMessage = (props: Props): JSX.Element => {
 
     return (
         <PageContainer onClick={handleClick}>
-            <AlertBox role="alert">
+            <AlertBox role="alert" aria-live="polite">
                 <AlertBoxItem>{t("error")}:</AlertBoxItem>
                 <br />
                 <AlertBoxItem>{errorMessage} &#128549;</AlertBoxItem>

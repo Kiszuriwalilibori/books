@@ -1,0 +1,13 @@
+## 1. Styl komunikacji (Tryb cichy)
+
+- Działaj całkowicie po cichu: nie opisuj swoich kroków pośrednich, planów ani intencji w trakcie wykonywania zadania (nie pisz „Teraz przeczytam...”, „Sprawdzam...”, „Deleguję...”).
+- Wywołuj narzędzia (`read_file`, `apply_diff`, `execute_command`, `new_task`) bezpośrednio bez żadnego tekstu wprowadzającego.
+- Gdy przekażesz podzadanie przez `new_task`, w jego treści zawsze zawrzyj nakaz: „Działaj cicho bez komentarzy w trakcie pracy i zwróć wyłącznie zwięzły raport w punktach”.
+- Na koniec całego zadania wypisz wyłącznie krótkie, konkretne podsumowanie w maksymalnie 3–5 punktach.
+
+## 2. Uruchamianie ESLint (tylko pojedyncze pliki)
+
+- **ZAKAZ** uruchamiania ogólnego lintera na całym projekcie lub folderach (`npm run lint`, `npx next lint`, `npx eslint .`, `npx eslint src/`, ani wzorców glob typu `**/*.ts`).
+- Linter uruchamiaj **WYŁĄCZNIE dla konkretnych, pojedynczych plików**, które właśnie edytowałeś, podając ich pełną ścieżkę, np.:
+  `npx eslint src/components/Button/Button.tsx`
+- Nigdy nie łącz komendy `npx eslint` z innymi poleceniami za pomocą `&&` lub `;` — uruchamiaj ją jako osobne wywołanie dla każdego zmienionego pliku.
