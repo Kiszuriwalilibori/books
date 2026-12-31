@@ -60,33 +60,33 @@ const getFieldLabel = (fieldName: string): string => {
  * @param fieldErrors - array of field validation errors
  * @returns formatted error message
  */
-const createDetailedMessage = (fieldErrors: FieldValidationError[]): string => {
-    if (fieldErrors.length === 0) return "";
+// const createDetailedMessage = (fieldErrors: FieldValidationError[]): string => {
+//     if (fieldErrors.length === 0) return "";
 
-    let message = i18n.t("validation.title") + ":\n";
+//     let message = i18n.t("validation.title") + ":\n";
 
-    fieldErrors.forEach((fieldError, index) => {
-        const fieldLabel = getFieldLabel(fieldError.field);
-        message += `\n${index + 1}. ${i18n.t("validation.field")} "${fieldLabel}"`;
+//     fieldErrors.forEach((fieldError, index) => {
+//         const fieldLabel = getFieldLabel(fieldError.field);
+//         message += `\n${index + 1}. ${i18n.t("validation.field")} "${fieldLabel}"`;
 
-        if (fieldError.value.length > 20) {
-            message += ` (${i18n.t("validation.value")}: "${fieldError.value.substring(0, 20)}...")`;
-        } else {
-            message += ` (${i18n.t("validation.value")}: "${fieldError.value}")`;
-        }
+//         if (fieldError.value.length > 20) {
+//             message += ` (${i18n.t("validation.value")}: "${fieldError.value.substring(0, 20)}...")`;
+//         } else {
+//             message += ` (${i18n.t("validation.value")}: "${fieldError.value}")`;
+//         }
 
-        fieldError.errors.forEach((error /*, errorIndex*/) => {
-            message += `\n   • ${error}`;
-        });
-    });
+//         fieldError.errors.forEach((error /*, errorIndex*/) => {
+//             message += `\n   • ${error}`;
+//         });
+//     });
 
-    message += "\n\n" + i18n.t("validation.requirements") + ":";
-    message += "\n• " + i18n.t("validation.ruleDescriptions.minLength");
-    message += "\n• " + i18n.t("validation.ruleDescriptions.alphanumeric");
-    message += "\n• " + i18n.t("validation.ruleDescriptions.noSpaces");
+//     message += "\n\n" + i18n.t("validation.requirements") + ":";
+//     message += "\n• " + i18n.t("validation.ruleDescriptions.minLength");
+//     message += "\n• " + i18n.t("validation.ruleDescriptions.alphanumeric");
+//     message += "\n• " + i18n.t("validation.ruleDescriptions.noSpaces");
 
-    return message;
-};
+//     return message;
+// };
 
 /**
  * validates input fields content with detailed error reporting.
@@ -118,7 +118,6 @@ export const validateInput = (fields: SearchFormValues): ValidationResult => {
         const simpleMessage = i18n.t("validation.invalidFields", {
             fields: fieldErrors.map(fe => getFieldLabel(fe.field)).join(", "),
         });
-        const detailedMessage = createDetailedMessage(fieldErrors);
 
         validationResult = {
             isValid: false,

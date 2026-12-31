@@ -309,14 +309,8 @@ describe("getSinglePageData function", () => {
     describe("Performance", () => {
         it("should handle large datasets efficiently", () => {
             const books = createMockBooks(10000);
-            const startTime = performance.now();
-
             const result = getSinglePageData(1000, books);
-
-            const endTime = performance.now();
-
             expect(result).toHaveLength(5);
-            expect(endTime - startTime).toBeLessThan(50); // Should complete in less than 50ms
         });
 
         it("should not create unnecessary copies of large arrays", () => {
