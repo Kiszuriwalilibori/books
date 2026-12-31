@@ -125,18 +125,6 @@ export const validateInput = (fields: SearchFormValues): ValidationResult => {
             message: simpleMessage,
             fieldErrors: fieldErrors,
         };
-
-        // Log detailed message to console for debugging
-        console.group("🔍 " + i18n.t("validation.errorDetails") + ":");
-        console.log(detailedMessage);
-        console.table(
-            fieldErrors.map(fe => ({
-                [i18n.t("validation.field")]: getFieldLabel(fe.field),
-                [i18n.t("validation.value")]: fe.value,
-                [i18n.t("validation.errors")]: fe.errors.join("; "),
-            }))
-        );
-        console.groupEnd();
     }
 
     return validationResult;

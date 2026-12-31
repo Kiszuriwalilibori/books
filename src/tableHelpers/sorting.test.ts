@@ -1,3 +1,11 @@
+/*
+ * Testy sprawdzają:
+ * - sortowanie książek po tytule (rosnąco i malejąco), dacie, autorze, języku i kategoriach,
+ * - fallback do sortowania po autorze przy pustych/brakujących kategoriach, podtytułach lub dacie,
+ * - obsługę brakujących pól opcjonalnych, pustej tablicy i złożonych struktur autorów/kategorii,
+ * - zwrócenie oryginalnej tablicy dla klucza niesortującego.
+ */
+
 import { sorting } from "./sorting";
 import { Book } from "types";
 import { describe, it, expect } from "vitest";
@@ -6,7 +14,7 @@ describe("sorting function", () => {
     const books: Book[] = [
         {
             id: "1",
-            title: "JavaScript: The Good Parts",
+            title: "The Art of Programming",
             authors: ["Douglas Crockford"],
             subtitle: "Unearthing the Excellence in JavaScript",
             publishedDate: "2008",
@@ -52,12 +60,12 @@ describe("sorting function", () => {
 
     it("should sort books by title in ascending order", () => {
         const result = sorting([...books], false, "title");
-        expect(result.map(book => book.title)).toEqual(["Advanced React Patterns", "Eloquent JavaScript", "JavaScript: The Good Parts", "Python Basics", "You Don't Know JS"]);
+        expect(result.map(book => book.title)).toEqual(["Advanced React Patterns", "Eloquent JavaScript", "Python Basics", "The Art of Programming", "You Don't Know JS"]);
     });
 
     it("should sort books by title in descending order", () => {
         const result = sorting([...books], true, "title");
-        expect(result.map(book => book.title)).toEqual(["You Don't Know JS", "Python Basics", "JavaScript: The Good Parts", "Eloquent JavaScript", "Advanced React Patterns"]);
+        expect(result.map(book => book.title)).toEqual(["You Don't Know JS", "The Art of Programming", "Python Basics", "Eloquent JavaScript", "Advanced React Patterns"]);
     });
 
     it("should sort books by publishedDate", () => {
@@ -93,6 +101,7 @@ describe("sorting function", () => {
                 // subtitle is omitted as it's optional
             },
         ];
+
         const result = sorting(booksWithMissingFields, false, "authors");
         expect(result[result.length - 1].title).toBe("Incomplete Book");
     });
@@ -105,7 +114,7 @@ describe("sorting function", () => {
                 authors: ["Zoe Author"],
                 publishedDate: "2020",
                 language: "en",
-                categories: [], // Empty categories
+                categories: [],
             },
             {
                 id: "2",
@@ -113,7 +122,7 @@ describe("sorting function", () => {
                 authors: ["Alice Author"],
                 publishedDate: "2021",
                 language: "en",
-                categories: [], // Empty categories
+                categories: [],
             },
             {
                 id: "3",
@@ -121,13 +130,12 @@ describe("sorting function", () => {
                 authors: ["Bob Author"],
                 publishedDate: "2022",
                 language: "en",
-                categories: ["Programming"], // Has categories
+                categories: ["Programming"],
             },
         ];
 
         const result = sorting(booksWithEmptyCategories, false, "categories");
-        // Books with empty categories should be sorted by authors (Alice, Zoe)
-        // Book with categories should come first (sorted by category value)
+
         expect(result.map(book => book.authors[0])).toEqual(["Bob Author", "Alice Author", "Zoe Author"]);
     });
 
@@ -140,7 +148,7 @@ describe("sorting function", () => {
                 publishedDate: "2020",
                 language: "en",
                 categories: ["Programming"],
-                subtitle: "", // Empty subtitle
+                subtitle: "",
             },
             {
                 id: "2",
@@ -149,7 +157,7 @@ describe("sorting function", () => {
                 publishedDate: "2021",
                 language: "en",
                 categories: ["Programming"],
-                subtitle: "", // Empty subtitle
+                subtitle: "",
             },
             {
                 id: "3",
@@ -158,13 +166,12 @@ describe("sorting function", () => {
                 publishedDate: "2022",
                 language: "en",
                 categories: ["Programming"],
-                subtitle: "A Great Subtitle", // Has subtitle
+                subtitle: "A Great Subtitle",
             },
         ];
 
         const result = sorting(booksWithEmptySubtitles, false, "subtitle");
-        // Books with empty subtitles should be sorted by authors (Alice, Zoe)
-        // Book with subtitle should come first (sorted by subtitle value)
+
         expect(result.map(book => book.authors[0])).toEqual(["Bob Author", "Alice Author", "Zoe Author"]);
     });
 
@@ -177,7 +184,6 @@ describe("sorting function", () => {
                 publishedDate: "2020",
                 language: "en",
                 categories: ["Programming"],
-                // subtitle is undefined
             },
             {
                 id: "2",
@@ -186,7 +192,6 @@ describe("sorting function", () => {
                 publishedDate: "2021",
                 language: "en",
                 categories: ["Programming"],
-                // subtitle is undefined
             },
             {
                 id: "3",
@@ -195,13 +200,12 @@ describe("sorting function", () => {
                 publishedDate: "2022",
                 language: "en",
                 categories: ["Programming"],
-                subtitle: "A Great Subtitle", // Has subtitle
+                subtitle: "A Great Subtitle",
             },
         ];
 
         const result = sorting(booksWithUndefinedSubtitles, false, "subtitle");
-        // Books with undefined subtitles should be sorted by authors (Alice, Zoe)
-        // Book with subtitle should come first (sorted by subtitle value)
+
         expect(result.map(book => book.authors[0])).toEqual(["Bob Author", "Alice Author", "Zoe Author"]);
     });
 
@@ -211,7 +215,7 @@ describe("sorting function", () => {
                 id: "2",
                 title: "Book B",
                 authors: ["Alice Author"],
-                publishedDate: "", // Empty publishedDate
+                publishedDate: "",
                 language: "en",
                 categories: ["Programming"],
             },
@@ -219,7 +223,7 @@ describe("sorting function", () => {
                 id: "1",
                 title: "Book A",
                 authors: ["Zoe Author"],
-                publishedDate: "", // Empty publishedDate
+                publishedDate: "",
                 language: "en",
                 categories: ["Programming"],
             },
@@ -227,7 +231,7 @@ describe("sorting function", () => {
                 id: "3",
                 title: "Book C",
                 authors: ["Bob Author"],
-                publishedDate: "2022", // Has publishedDate
+                publishedDate: "2022",
                 language: "en",
                 categories: ["Programming"],
             },
@@ -235,8 +239,6 @@ describe("sorting function", () => {
 
         const result = sorting(booksWithEmptyPublishedDate, false, "publishedDate");
 
-        // Books with empty publishedDate should be sorted by authors (Alice, Zoe)
-        // Book with publishedDate should come first
         expect(result.map(book => book.authors[0])).toEqual(["Bob Author", "Alice Author", "Zoe Author"]);
     });
 
@@ -247,7 +249,7 @@ describe("sorting function", () => {
                 title: "Book A",
                 authors: ["Zoe Author"],
                 publishedDate: "2020",
-                language: "", // Empty language
+                language: "",
                 categories: ["Programming"],
             },
             {
@@ -255,7 +257,7 @@ describe("sorting function", () => {
                 title: "Book B",
                 authors: ["Alice Author"],
                 publishedDate: "2021",
-                language: "", // Empty language
+                language: "",
                 categories: ["Programming"],
             },
             {
@@ -263,14 +265,13 @@ describe("sorting function", () => {
                 title: "Book C",
                 authors: ["Bob Author"],
                 publishedDate: "2022",
-                language: "en", // Has language
+                language: "en",
                 categories: ["Programming"],
             },
         ];
 
         const result = sorting(booksWithEmptyLanguage, false, "language");
-        // Books with empty language should be sorted by authors (Alice, Zoe)
-        // Book with language should come first
+
         expect(result.map(book => book.authors[0])).toEqual(["Bob Author", "Alice Author", "Zoe Author"]);
     });
 
@@ -292,6 +293,7 @@ describe("sorting function", () => {
                 subtitle: "Testing complex structures",
             },
         ];
+
         const result = sorting(complexBooks, false, "authors");
         expect(result[result.length - 1].title).toBe("Complex Book");
     });

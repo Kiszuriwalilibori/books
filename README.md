@@ -308,6 +308,12 @@ Enhance i18n support and error handling in book fetching functionality
 
 ### 1.6.2
 
+- migrated from Jest to Vitest
+
+### 1.6.3
+
+Migra
+
 ### Todos
 
 --001 convertToPolish pewnie trza by przerobić na mapę

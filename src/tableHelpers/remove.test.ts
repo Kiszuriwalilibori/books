@@ -1,3 +1,12 @@
+/*
+ * Testy sprawdzają:
+ * - usuwanie istniejącej książki (pośrodku, pierwszej, ostatniej, pojedynczego elementu),
+ * - obsługę nieistniejących/undefined/null ID oraz pustej tablicy,
+ * - obsługę zduplikowanych ID i zachowanie kolejności tablicy,
+ * - niemodyfikowanie oryginalnej tablicy,
+ * - obsługę elementów z brakującym lub null id oraz zmieszanych typów danych.
+ */
+
 import { remove } from "./remove";
 import { BooksState } from "types";
 import { describe, it, expect } from "vitest";
