@@ -107,3 +107,75 @@ Zmodyfikowano plik `src/store/reducers/booksReducer.test.ts`, dodając testy dla
 ### 8.4. Podsumowanie
 
 Pokrycie testami reducerów `booksReducer` zostało rozszerzone o wszystkieremaining akcje. Wszystkie testy są zgodne z istniejącą konwencją projektu i przechodzą pomyślnie.
+
+## 9. Testy integracyjne AppProvider
+
+W ramach kolejnego etapu prac nad pokryciem testami, dodano testy integracyjne dla komponentu `AppProvider`.
+
+### 9.1. Nowy plik testowy
+
+Utworzono plik `src/components/AppProvider.test.tsx` z 27 testami integracyjnymi.
+
+### 9.2. Sprawdzane zachowania
+
+1. **Konfiguracja store**:
+    - wszystkie 9 reducerów jest zarejestrowanych w store,
+    - każdy reducer ma poprawny stan początkowy:
+        - `books`: pusta tablica książek, strona 1, brak filtra/sortowania,
+        - `cache`: `isSupported: false`,
+        - `dataSource`: `isNetwork: true`,
+        - `loading`: `isLoading: false`,
+        - `online`: `isOnline: true`,
+        - `filtersVisibility`: `areFiltersVisible: true`,
+        - `removeBookModal`: ukryty, `book: null`,
+        - `details`: pusta lista, indeks 0,
+        - `error`: pusty komunikat.
+
+2. **Konfiguracja Redux Persist**:
+    - store działa poprawnie z `persistReducer`,
+    - whitelist obejmuje `books` i `details`,
+    - pozostałe gałęzie nie są persystowane (ale są dostępne w store).
+
+3. **Akcje Redux z komponentów potomnych**:
+    - `storeBooks` - aktualizuje listę książek,
+    - `sortBooks` - ustawia kolumnę sortowania,
+    - `cacheSupported` - ustawia `isSupported: true`,
+    - `setIsLoading` - aktualizuje stan ładowania,
+    - `setIsOnline` - aktualizuje stan online,
+    - `setIsFromNetwork` - aktualizuje źródło danych,
+    - `toggleFiltersVisibility` - przełącza widoczność filtrów,
+    - `showRemoveBookModal` - pokazuje modal z książką,
+    - `showError` - ustawia komunikat błędu.
+
+4. **Konfiguracja middleware**:
+    - standardowe akcje Redux nie powodują błędów,
+    - akcje persist (np. `PAUSE`) nie powodują błędów.
+
+5. **Renderowanie AppProvider**:
+    - komponent renderuje komponenty potomne,
+    - store jest dostępny przez `useSelector`,
+    - dispatch akcji działa z komponentów potomnych.
+
+### 9.3. Zastosowane mocki
+
+- `redux-persist/lib/storage` - mock storage z metodami zwracającymi `Promise`,
+- `serviceWorkerRegistration` - mock funkcji `register`,
+- `react-i18next` - mock `useTranslation`,
+- `@tanstack/react-query-devtools` - mock `ReactQueryDevtools`.
+
+Mocki zostały zastosowane w celu izolacji testów od zewnętrznych zależności, które mogą powodować błędy w środowisku testowym.
+
+### 9.4. Wyniki kontroli
+
+- **ESLint**: `src/components/AppProvider.test.tsx` przeszedł kontrolę bez błędów.
+- **Testy**: Cała suite (248 testów w 18 plikach) zakończyła się sukcesem.
+- **TypeScript**: `npx tsc --noEmit` nie wykrył błędów.
+
+### 9.5. Lista zmienionych plików
+
+- Nowy plik:
+    - `src/components/AppProvider.test.tsx`
+
+### 9.6. Podsumowanie
+
+Testy integracyjne `AppProvider` pokrywają kluczowe aspekty konfiguracji Redux store, Redux Persist oraz renderowania komponentu. Wszystkie testy przechodzą pomyślnie.
