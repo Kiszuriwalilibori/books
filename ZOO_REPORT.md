@@ -547,3 +547,84 @@ Utworzono plik testowy `src/store/thunks/thunkFetchFromFavorites.test.ts` (7 tes
 - `src/store/thunks/thunkFetchFromFavorites.test.ts` (nowy)
 - `ZOO_REPORT.md` (sekcja 17)
 
+## 18. Etap 2 â€“ testy prostych hookĂłw Redux
+
+### 18.1. Utworzone pliki testowe
+
+| Plik                                         | Liczba testĂłw | Wynik          |
+| -------------------------------------------- | ------------- | -------------- |
+| src/hooks/useSortBooks.test.tsx              | 5             | 5/5 przechodzi |
+| src/hooks/useRemoveBook.test.tsx             | 6             | 6/6 przechodzi |
+| src/hooks/useHandleConnectionStatus.test.tsx | 5             | 5/5 przechodzi |
+| src/hooks/useGoToShop.test.tsx               | 4             | 4/4 przechodzi |
+
+ĹÄ…cznie: 20 testĂłw, wszystkie przechodzÄ….
+
+### 18.2. Pokryte zachowania
+
+**useSortBooks (5 testĂłw):**
+
+- Mapowanie `cellIndex` na `columns.sourceFields[cellIndex]` (indeks 0 â†’ "title", indeks 2 â†’ "language").
+- Rzeczywisty dispatch `sortBooks` â€“ kolumna sortowania zapisywana w Redux po upĹ‚ywie debounce.
+- Zmiana kierunku sortowania (`isSortOrderDescending`) przy ponownym klikniÄ™ciu tej samej kolumny.
+- Ustawienie nowej kolumny i zresetowanie kierunku przy klikniÄ™ciu innej kolumny.
+- Debounce 200 ms: przed 199 ms brak dispatchu, po 200 ms dispatch wykonany (fake timers w `act()`).
+
+**useRemoveBook (6 testĂłw):**
+
+- Stan poczÄ…tkowy: modal ukryty, brak wybranej ksiÄ…ĹĽki.
+- WybĂłr ksiÄ…ĹĽki przez rzeczywisty dispatch `showRemoveBookModal` (`removeBookModal.isRemoveBookModalVisible` i `book` w realnym Redux).
+- Rzeczywisty dispatch `BOOK_REMOVE` â€“ ksiÄ…ĹĽka znika z `books.books` po debounce; `closeModal` wywoĹ‚ywane wewnÄ™trznie po `removeBook`.
+- Debounce 200 ms: brak usuniÄ™cia przed upĹ‚ywem 199 ms, usuniÄ™cie po 200 ms.
+- `handleRemove` bez wybranej ksiÄ…ĹĽki (`book === null`) nie dispatchuje niczego.
+- `closeModal` dziaĹ‚a natychmiast (bez debounce) i nie usuwa ksiÄ…ĹĽki.
+
+**useHandleConnectionStatus (5 testĂłw):**
+
+- Montowanie hooka bez dispatchowania akcji â€“ hook nie synchronizuje stanu Redux przy montowaniu (stan `online.isOnline` pozostaje `true`).
+- Zdarzenie `online` â†’ rzeczywisty dispatch `setIsOnline(true)` (`online.isOnline: true` w realnym Redux) + komunikat sukcesu.
+- Zdarzenie `offline` â†’ rzeczywisty dispatch `setIsOnline(false)` + komunikat bĹ‚Ä™du.
+- naprzemienne zdarzenia online/offline poprawnie odzwierciedlajÄ… stan w realnym Redux.
+- Unmount usuwa oba listenery (`online` i `offline`) â€“ zweryfikowane spy-em na `window.removeEventListener`.
+
+**useGoToShop (4 testy):**
+
+- Poprawny URL `https://books.google.pl/books?id=abc123` z celem `_blank` (`window.open` jako spy).
+- `{}` (brak `bookID`) â†’ no-op, brak dispatchu bĹ‚Ä™du, brak nawigacji.
+- `{ bookID: "" }` â†’ no-op.
+- WyjÄ…tek z `window.open` â†’ rzeczywisty dispatch `showError` (`error.errorMessage` ustawiony) oraz nawigacja do `/error`.
+
+### 18.3. Zastosowane mocki i uzasadnienie
+
+- **notistack (`useSnackbar`)** â€“ wyĹ‚Ä…cznie w `useHandleConnectionStatus.test.tsx`. ZewnÄ™trzna granica (biblioteka powiadomieĹ„); bez mocka test wymagaĹ‚by peĹ‚nego `SnackbarProvider`.
+- **react-router-dom (`useNavigate`)** â€“ wyĹ‚Ä…cznie w `useGoToShop.test.tsx`. Router jest granicÄ… aplikacji; bez mocka hook wymagaĹ‚by `MemoryRouter`.
+- **`window.open`** â€“ spy w `useGoToShop.test.tsx`. Otwieranie okna przeglÄ…darki jest efektem ubocznym pozatestowym.
+- **`navigator.onLine`** â€“ nie jest mockowany jako zaleĹĽnoĹ›Ä‡; definicja przez `Object.defineProperty` symuluje stan przeglÄ…darki (wartoĹ›Ä‡ odczytywana przez hook).
+- Redukery, store, akcje i selektory NIE sÄ… mockowane â€“ wszystkie testy uĹĽywajÄ… rzeczywistego `configureStore` z 9 reducerami i konfiguracjÄ… `serializableCheck.ignoredActions`.
+- `renderHook` z @testing-library/react nie jest dostÄ™pny (wersja 11.2.7) â€“ hooki renderowane przez komponent wrapper w `<Provider>`; wynik hooka przechwytywany przez mutowalny holder (`{ current }`) aktualizowany przy kaĹĽdym renderze, dziÄ™ki czemu testy czytajÄ… najnowszy wynik po dispatchach w `act()`.
+
+### 18.4. Wyniki kontroli jakoĹ›ci
+
+- Testy kaĹĽdej pliki osobno: useSortBooks 5/5, useRemoveBook 6/6, useHandleConnectionStatus 5/5, useGoToShop 4/4.
+- ESLint (4 pliki): 0 problemĂłw.
+- PeĹ‚na suite (`npm run test:run`): 32 pliki / 322 testy przechodzÄ… (baseline 28 plikĂłw / 302 testy; +4 pliki, +20 testĂłw).
+- `npx tsc --noEmit`: 0 bĹ‚Ä™dĂłw.
+
+### 18.5. OdstÄ™pstwa od specyfikacji
+
+- Specyfikacja wskazywaĹ‚a nazwy plikĂłw `.test.ts`; ze wzglÄ™du na uĹĽycie JSX (`<Provider>`) pliki muszÄ… mieÄ‡ rozszerzenie `.tsx` â€“ utworzono `useSortBooks.test.tsx`, `useRemoveBook.test.tsx`, `useHandleConnectionStatus.test.tsx`, `useGoToShop.test.tsx`.
+- Nie dodano testu asynchronicznego "brak dispatchu przy montowaniu" dla `useHandleConnectionStatus` w formie osobnego scenariusza z oczekiwaniem dispatchu â€“ zgodnie z instrukcjÄ… brak testu synchronizacji przy montowaniu; test weryfikuje stan poczÄ…tkowy Redux bez dispatchu.
+
+### 18.6. Podejrzane zachowania produkcyjne (ZGĹASZANE, NIE NAPRAWIANE)
+
+1. **`useGoToShop(null)`** â€“ destructuring `const { bookID: ID } = bookID;` rzuca TypeError dla `null`/`undefined`. Nie naprawiono; odnotowane.
+2. **`useDebouncedEvent` (linie 28â€“30)** â€“ martwy `useCallback`; stabilnoĹ›Ä‡ delegatu zapewnia dopiero `useRef` â€“ zbÄ™dny kod. Nie naprawiono; odnotowane.
+3. **`useHandleConnectionStatus`** â€“ hook nie synchronizuje stanu Redux (`online.isOnline`) z `navigator.onLine` przy montowaniu; stan poczÄ…tkowy moĹĽe byÄ‡ niezgodny z rzeczywistym stanem poĹ‚Ä…czenia. Nie naprawiono; odnotowane.
+4. **`useGoToShop` â€“ rozproszenie stanu bĹ‚Ä™du** â€“ `showError` przekazuje obiekt `{ isError, errorMessage }`, ale `errorReducer` przechowuje wyĹ‚Ä…cznie `errorMessage`; pole `isError` jest tracone. Nie naprawiono; odnotowane.
+
+### 18.7. Lista zmienionych plikĂłw
+
+- Nowe: src/hooks/useSortBooks.test.tsx, src/hooks/useRemoveBook.test.tsx, src/hooks/useHandleConnectionStatus.test.tsx, src/hooks/useGoToShop.test.tsx
+- Zmienione: ZOO_REPORT.md (sekcja 18)
+- Brak zmian w kodzie produkcyjnym.
+
