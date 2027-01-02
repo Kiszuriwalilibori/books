@@ -330,6 +330,18 @@ describe("AppProvider integration", () => {
             const persistor = persistStore(testStore);
 
             try {
+                // Odczekaj na rzeczywiste zakończenie rehydratacji przez publiczne API
+                // redux-persist: persistor.subscribe + getState().bootstrapped.
+                // Unikamy arbitralnych opóźnień setTimeout.
+                await new Promise<void>(resolve => {
+                    const unsubscribe = persistor.subscribe(() => {
+                        if (persistor.getState().bootstrapped) {
+                            unsubscribe();
+                            resolve();
+                        }
+                    });
+                });
+
                 // Odczyt stanu z storage przez rzeczywisty mechanizm redux-persist
                 // (getStoredState wywoływany wewnętrznie przez persistStore) zwraca
                 // dane wyłącznie dla gałęzi z whitelist
@@ -340,7 +352,6 @@ describe("AppProvider integration", () => {
 
                 // Po rehydratacji gałęzie books i details mają stan z storage,
                 // pozostałe zachowują swoje wartości początkowe
-                await new Promise(resolve => setTimeout(resolve, 50));
                 const state = testStore.getState();
                 expect(state.books.books).toEqual([]);
                 expect(state.loading).toEqual({ isLoading: false });

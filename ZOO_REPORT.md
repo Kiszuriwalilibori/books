@@ -289,3 +289,7 @@ Zgodnie z wymaganiem, `AppProvider` używa eksportowanego globalnego store — t
 ### 11.7. Podsumowanie
 
 Izolacja testów AppProvider została zapewniona przez świeży store (`createTestStore`) z rzeczywistymi reducerami i identyczną konfiguracją middleware dla każdego testu modyfikującego stan. Testy globalnego store są wyłącznie odczytowe i nie zakładają resetowalności stanu. Testy Redux Persist sprzątają cykl życia persystencji (`flush`, `pause`), nie pozostawiając aktywnych persistorów ani timerów.
+
+### 11.8. Aktualizacja: synchronizacja rehydratacji
+
+W teście rehydratacji Redux Persist arbitralne opóźnienie ``setTimeout(50)`` zostało zastąpione deterministycznym oczekiwaniem na rzeczywiste zakończenie rehydratacji przez publiczne API redux-persist: ``persistor.subscribe()`` z sprawdzeniem ``persistor.getState().bootstrapped``. Zmiana nie wpłynęła na zakres innych testów ani na kod produkcyjny; sprzątanie w ``finally`` (``persistor.pause()`` + ``await persistor.flush()``) pozostało bez zmian. Weryfikacja: testy pliku 30/30, ESLint 0 problemów, ``tsc --noEmit`` 0 błędów.
