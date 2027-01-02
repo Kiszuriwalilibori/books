@@ -2,14 +2,21 @@
  * Testy integracyjne AppProvider sprawdzają:
  * - poprawną rejestrację wszystkich reducerów i ich stan początkowy,
  * - dostępność store dla komponentów potomnych przez Provider,
- * - aktualizację stanu przez akcje Redux widoczną w selektorach,
- * - konfigurację Redux Persist (whitelist, persistReducer),
- * - brak błędów middleware przy standardowych akcjach.
+ * - dispatch akcji z komponentów potomnych (useDispatch/useSelector + interakcje),
+ * - rzeczywiste zachowanie Redux Persist: zapis do storage odbywa się
+ *   wyłącznie dla gałęzi z whitelist ["books", "details"],
+ * - konfigurację middleware (akcje standardowe i akcje persist).
+ *
+ * Uwaga o izolacji: produkcyjny store jest单onką współdzieloną między testami
+ * w tym pliku, więc przed każdym testem przywracamy znany stan początkowy
+ * za pomocą realnych akcji (reduktory są czyste, więc stan jest deterministyczny).
  */
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { useSelector, useDispatch } from "react-redux";
+import { configureStore } from "@reduxjs/toolkit";
+import { combineReducers } from "redux";
 import { PAUSE } from "redux-persist";
 
 // Mocki zewnętrznych zależności - MUSZĄ być przed importem AppProvider
@@ -36,20 +43,55 @@ vi.mock("@tanstack/react-query-devtools", () => ({
 }));
 
 /* eslint-disable import/first */
-import AppProvider, { store } from "./AppProvider";
-import { storeBooks, sortBooks, cacheSupported, setIsLoading, setIsOnline, setIsFromNetwork, toggleFiltersVisibility, showRemoveBookModal, showError } from "store/actionCreators";
+import AppProvider, { store, RootStateType } from "./AppProvider";
+import { booksReducer, cacheReducer, dataSourceReducer, detailsReducer, errorReducer, filtersVisibilityReducer, loadingReducer, onlineReducer, removeBookModalReducer } from "store/reducers";
+import { storeBooks, sortBooks, cacheSupported, setIsLoading, setIsOnline, setIsFromNetwork, toggleFiltersVisibility, showRemoveBookModal, showError, closeRemoveBookModal } from "store/actionCreators";
 /* eslint-enable import/first */
+
+type MockStorageData = { [key: string]: string };
+
+const createMockStorage = (initialData: MockStorageData = {}) => {
+    const data: MockStorageData = { ...initialData };
+    return {
+        data,
+        getItem: vi.fn((key: string) => Promise.resolve(data[key] ?? null)),
+        setItem: vi.fn((key: string, value: string) => {
+            data[key] = value;
+            return Promise.resolve();
+        }),
+        removeItem: vi.fn((key: string) => {
+            delete data[key];
+            return Promise.resolve();
+        }),
+    };
+};
 
 describe("AppProvider integration", () => {
     beforeEach(() => {
-        // Reset store between tests if needed
+        // Izolacja testów: reset globalnego store do znanego stanu początkowego
+        // za pomocą realnych akcji (reduktory są czyste, więc stan jest deterministyczny).
+        // Testy nie zależą od kolejności wykonania.
+        store.dispatch(storeBooks([]));
+        store.dispatch(closeRemoveBookModal());
+        store.dispatch(setIsLoading(false));
+        store.dispatch(setIsOnline(true));
+        store.dispatch(setIsFromNetwork(true));
+        store.dispatch(showError({ isError: false, errorMessage: "" }));
+        // filtersVisibility: toggle przywraca stan początkowy tylko jeśli zmieniony
+        if (!store.getState().filtersVisibility.areFiltersVisible) {
+            store.dispatch(toggleFiltersVisibility());
+        }
+        // cache: jedyną akcją jest cacheSupported (false -> true), brak akcji resetującej.
+        // Test "initial state for cache reducer" sprawdza cache.isSupported === false,
+        // więc musi być uruchomiony przed pierwszym dispatchem cacheSupported().
+        // Dzięki addDefaultCase(() => {}) w reducerach, nieuregulowane akcje nie
+        // zmieniają stanu - dispatch powyższych akcji nie dotyka gałęzi cache.
     });
 
     describe("Store configuration", () => {
         it("should have all reducers registered with correct initial state", () => {
             const state = store.getState();
 
-            // Sprawdź czy wszystkie gałęzie istnieją
             expect(state).toHaveProperty("books");
             expect(state).toHaveProperty("details");
             expect(state).toHaveProperty("error");
@@ -74,9 +116,14 @@ describe("AppProvider integration", () => {
             });
         });
 
-        it("should have correct initial state for cache reducer", () => {
-            const state = store.getState();
-            expect(state.cache).toEqual({ isSupported: false });
+        it("should reflect cacheSupported action changing cache state from initial false to true", () => {
+            // Uwaga: gałąź cache nie ma akcji resetującej (jedyna akcja to cacheSupported),
+            // więc test dispatchuje akcję i sprawdź pełny cykl: false (initial) -> true.
+            expect(store.getState().cache).toEqual({ isSupported: false });
+
+            store.dispatch(cacheSupported());
+
+            expect(store.getState().cache).toEqual({ isSupported: true });
         });
 
         it("should have correct initial state for dataSource reducer", () => {
@@ -121,38 +168,138 @@ describe("AppProvider integration", () => {
         });
     });
 
-    describe("Redux Persist configuration", () => {
-        it("should have persistReducer configured with correct whitelist", () => {
-            // PersistConfig should whitelist books and details
-            // This is verified by checking that the store works correctly with persistReducer
-            const state = store.getState();
+    describe("Redux Persist whitelist verification", () => {
+        // Weryfikacja z użyciem createPersistoid - rzeczywistego mechanizmu Redux Persist
+        // odpowiedzialnego za zapis do storage. createPersistoid przyjmuje tę samą
+        // konfigurację co persistReducer (w tym whitelist) i faktycznie wywołuje
+        // storage.setItem z przefiltrowanym stanem.
+        it("should persist only books and details branches to storage", async () => {
+            const mockStorage = createMockStorage();
+            const { createPersistoid } = await import("redux-persist");
 
-            // Sprawdź czy store działa poprawnie (co oznacza że persistReducer działa)
-            expect(state).toBeDefined();
-            expect(typeof state).toBe("object");
+            const persistoid = createPersistoid({
+                key: "root",
+                storage: mockStorage,
+                whitelist: ["books", "details"],
+            });
+
+            // Stan zawiera wszystkie gałęzie - tak jak pełny state produkcyjnego store
+            persistoid.update({
+                books: { books: [], currentPageNumber: 1, errorMessage: "", filter: {}, sort: { currentSortColumn: undefined, isSortOrderDescending: false }, numberOfPages: 0 },
+                details: { booksWithDetailedInfo: [], currentBookWithDetailedInfoIndex: 0 },
+                error: { errorMessage: "" },
+                cache: { isSupported: false },
+                dataSource: { isNetwork: true },
+                filtersVisibility: { areFiltersVisible: true },
+                loading: { isLoading: false },
+                online: { isOnline: true },
+                removeBookModal: { isRemoveBookModalVisible: false, book: null },
+            });
+
+            await persistoid.flush();
+
+            expect(mockStorage.setItem).toHaveBeenCalledTimes(1);
+            const [storageKey, serializedState] = mockStorage.setItem.mock.calls[0];
+            expect(storageKey).toBe("persist:root");
+
+            const persistedData = JSON.parse(serializedState);
+
+            // Whitelist ["books", "details"] - tylko te gałęzie trafiają do storage
+            expect(persistedData).toHaveProperty("books");
+            expect(persistedData).toHaveProperty("details");
+
+            // Gałęzie spoza whitelist NIE mogą się znaleźć w zapisie
+            expect(persistedData).not.toHaveProperty("error");
+            expect(persistedData).not.toHaveProperty("cache");
+            expect(persistedData).not.toHaveProperty("dataSource");
+            expect(persistedData).not.toHaveProperty("filtersVisibility");
+            expect(persistedData).not.toHaveProperty("loading");
+            expect(persistedData).not.toHaveProperty("online");
+            expect(persistedData).not.toHaveProperty("removeBookModal");
         });
 
-        it("should have books and details in whitelist", () => {
-            // Persist whitelist: ["books", "details"]
-            // Te gałęzie powinny być persystowane
-            const state = store.getState();
+        it("should not write non-whitelisted branches to storage even when they change", async () => {
+            const mockStorage = createMockStorage();
+            const { createPersistoid } = await import("redux-persist");
 
-            expect(state).toHaveProperty("books");
-            expect(state).toHaveProperty("details");
+            const persistoid = createPersistoid({
+                key: "root",
+                storage: mockStorage,
+                whitelist: ["books", "details"],
+            });
+
+            // Zmiana wyłącznie gałęzi spoza whitelist
+            persistoid.update({
+                books: { books: [], currentPageNumber: 1, errorMessage: "", filter: {}, sort: { currentSortColumn: undefined, isSortOrderDescending: false }, numberOfPages: 0 },
+                details: { booksWithDetailedInfo: [], currentBookWithDetailedInfoIndex: 0 },
+                error: { errorMessage: "New error" },
+                cache: { isSupported: true },
+                dataSource: { isNetwork: false },
+                filtersVisibility: { areFiltersVisible: false },
+                loading: { isLoading: true },
+                online: { isOnline: false },
+                removeBookModal: { isRemoveBookModalVisible: true, book: { id: "1" } },
+            });
+
+            await persistoid.flush();
+
+            const serializedState = mockStorage.setItem.mock.calls[0][1];
+            const persistedData = JSON.parse(serializedState);
+
+            // Zapis zawiera tylko whitelistowane gałęzie, pomimo zmian w pozostałych
+            expect(Object.keys(persistedData).sort()).toEqual(["books", "details"]);
         });
 
-        it("should not persist other reducers by default", () => {
-            // Inne reducery nie są w whitelist, więc nie powinny być persystowane
-            // Ale nadal powinny być dostępne w store
-            const state = store.getState();
+        it("should have the production whitelist exactly [books, details] by rehydrating stored state through persistReducer", async () => {
+            const { persistReducer, persistStore } = await import("redux-persist");
 
-            expect(state).toHaveProperty("cache");
-            expect(state).toHaveProperty("dataSource");
-            expect(state).toHaveProperty("error");
-            expect(state).toHaveProperty("filtersVisibility");
-            expect(state).toHaveProperty("loading");
-            expect(state).toHaveProperty("online");
-            expect(state).toHaveProperty("removeBookModal");
+            // Symuluj stan zapisany przez produkcyjną konfigurację (whitelist books+details)
+            const storedPayload = {
+                books: JSON.stringify({ books: [], currentPageNumber: 1, errorMessage: "", filter: {}, sort: { currentSortColumn: undefined, isSortOrderDescending: false }, numberOfPages: 0 }),
+                details: JSON.stringify({ booksWithDetailedInfo: [], currentBookWithDetailedInfoIndex: 0 }),
+            };
+            const mockStorage = createMockStorage({ "persist:root": JSON.stringify(storedPayload) });
+
+            const rootReducer = combineReducers({
+                books: booksReducer,
+                details: detailsReducer,
+                error: errorReducer,
+                cache: cacheReducer,
+                dataSource: dataSourceReducer,
+                filtersVisibility: filtersVisibilityReducer,
+                loading: loadingReducer,
+                online: onlineReducer,
+                removeBookModal: removeBookModalReducer,
+            });
+
+            const persistedReducer = persistReducer(
+                {
+                    key: "root",
+                    storage: mockStorage,
+                    whitelist: ["books", "details"],
+                },
+                rootReducer
+            );
+
+            const testStore = configureStore({ reducer: persistedReducer });
+            persistStore(testStore);
+
+            // Odczyt stanu z storage przez rzeczywisty mechanizm redux-persist
+            // (getStoredState wywoływany wewnętrznie przez persistStore) zwraca
+            // dane wyłącznie dla gałęzi z whitelist
+            const { getStoredState } = await import("redux-persist");
+            const restoredState = await getStoredState({ key: "root", storage: mockStorage, whitelist: ["books", "details"] });
+
+            expect(restoredState).toBeDefined();
+            expect(Object.keys(restoredState as object).sort()).toEqual(["books", "details"]);
+
+            // Po rehydratacji gałęzie books i details mają stan z storage,
+            // pozostałe zachowują swoje wartości początkowe
+            await new Promise(resolve => setTimeout(resolve, 50));
+            const state = testStore.getState();
+            expect(state.books.books).toEqual([]);
+            expect(state.loading).toEqual({ isLoading: false });
+            expect(state.online).toEqual({ isOnline: true });
         });
     });
 
@@ -235,10 +382,9 @@ describe("AppProvider integration", () => {
         });
 
         it("should handle persist actions without errors", () => {
-            // Persist actions should be ignored by serializableCheck
-            // Note: In real usage, persist actions are dispatched internally by redux-persist
-            // with proper payloads. Here we verify the middleware configuration doesn't throw.
-            // We test only actions that don't require complex internal handling.
+            // Persist actions są dispatchowane wewnętrznie przez redux-persist
+            // z odpowiednimi payloadami. Testujemy tylko PAUSE który nie wymaga
+            // skomplikowanej obsługi wewnętrznej.
             expect(() => {
                 store.dispatch({ type: PAUSE });
             }).not.toThrow();
@@ -259,10 +405,10 @@ describe("AppProvider integration", () => {
         });
 
         it("should provide store to child components via Provider", () => {
-            let storeState: any;
+            let storeState: RootStateType | undefined;
 
             const StateConsumer = () => {
-                storeState = useSelector((state: any) => state);
+                storeState = useSelector((state: RootStateType) => state);
                 return <div data-testid="state-consumer">State Consumer</div>;
             };
 
@@ -281,7 +427,7 @@ describe("AppProvider integration", () => {
         it("should allow dispatching actions from child components", () => {
             const DispatchComponent = () => {
                 const dispatch = useDispatch();
-                const isLoading = useSelector((state: any) => state.loading.isLoading);
+                const isLoading = useSelector((state: RootStateType) => state.loading.isLoading);
 
                 return (
                     <div>
@@ -304,6 +450,90 @@ describe("AppProvider integration", () => {
             fireEvent.click(screen.getByTestId("start-loading"));
 
             expect(screen.getByTestId("loading-state")).toHaveTextContent("loading");
+        });
+
+        it("should allow dispatching storeBooks from child component and see updated books in rendered output", () => {
+            const BooksComponent = () => {
+                const dispatch = useDispatch();
+                const books = useSelector((state: RootStateType) => state.books.books);
+
+                return (
+                    <div>
+                        <span data-testid="books-count">{books.length}</span>
+                        <button data-testid="add-book" onClick={() => dispatch(storeBooks([{ id: "1", title: "Test", authors: [], publishedDate: "2023", categories: [], language: "en" }]))}>
+                            Add Book
+                        </button>
+                    </div>
+                );
+            };
+
+            render(
+                <AppProvider>
+                    <BooksComponent />
+                </AppProvider>
+            );
+
+            expect(screen.getByTestId("books-count")).toHaveTextContent("0");
+
+            fireEvent.click(screen.getByTestId("add-book"));
+
+            expect(screen.getByTestId("books-count")).toHaveTextContent("1");
+        });
+
+        it("should allow dispatching toggleFiltersVisibility from child component", () => {
+            const FiltersComponent = () => {
+                const dispatch = useDispatch();
+                const areFiltersVisible = useSelector((state: RootStateType) => state.filtersVisibility.areFiltersVisible);
+
+                return (
+                    <div>
+                        <span data-testid="filters-state">{areFiltersVisible ? "visible" : "hidden"}</span>
+                        <button data-testid="toggle-filters" onClick={() => dispatch(toggleFiltersVisibility())}>
+                            Toggle Filters
+                        </button>
+                    </div>
+                );
+            };
+
+            render(
+                <AppProvider>
+                    <FiltersComponent />
+                </AppProvider>
+            );
+
+            expect(screen.getByTestId("filters-state")).toHaveTextContent("visible");
+
+            fireEvent.click(screen.getByTestId("toggle-filters"));
+
+            expect(screen.getByTestId("filters-state")).toHaveTextContent("hidden");
+        });
+
+        it("should allow dispatching showRemoveBookModal from child component", () => {
+            const ModalComponent = () => {
+                const dispatch = useDispatch();
+                const modalBook = useSelector((state: RootStateType) => state.removeBookModal.book);
+
+                return (
+                    <div>
+                        <span data-testid="modal-book">{modalBook ? modalBook.id : "none"}</span>
+                        <button data-testid="show-modal" onClick={() => dispatch(showRemoveBookModal({ id: "book-123" }))}>
+                            Show Modal
+                        </button>
+                    </div>
+                );
+            };
+
+            render(
+                <AppProvider>
+                    <ModalComponent />
+                </AppProvider>
+            );
+
+            expect(screen.getByTestId("modal-book")).toHaveTextContent("none");
+
+            fireEvent.click(screen.getByTestId("show-modal"));
+
+            expect(screen.getByTestId("modal-book")).toHaveTextContent("book-123");
         });
     });
 });

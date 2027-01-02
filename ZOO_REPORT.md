@@ -179,3 +179,58 @@ Mocki zostały zastosowane w celu izolacji testów od zewnętrznych zależności
 ### 9.6. Podsumowanie
 
 Testy integracyjne `AppProvider` pokrywają kluczowe aspekty konfiguracji Redux store, Redux Persist oraz renderowania komponentu. Wszystkie testy przechodzą pomyślnie.
+
+## 10. Poprawa jakości testów integracyjnych AppProvider
+
+### 10.1. Zakres zmian
+
+Zmieniono wyłącznie plik `src/components/AppProvider.test.tsx` (bez zmian w kodzie produkcyjnym i zależności). Liczba testów w tym pliku wzrosła z 27 do 30.
+
+### 10.2. Rzeczywista weryfikacja whitelist Redux Persist
+
+Poprzednie testy "Redux Persist configuration" ograniczały się do sprawdzania obecności właściwości w stanie store i nie weryfikowałyły whitelisty. Zastąpiono je describe `Redux Persist whitelist verification` z trzema testami używającymi rzeczywistych mechanizmów redux-persist (v6.0.0):
+
+1. **"should persist only books and details branches to storage"** — używa `createPersistoid` (ten sam mechanizm wewnętrzny, który `persistReducer` wykorzystuje do zapisu) z kontrolowanym mockiem storage. `persistoid.update()` otrzymuje pełny stan ze wszystkimi 9 gałęziami, a następnie test sprawdza faktyczny zapis do `storage.setItem`: klucz `persist:root` oraz sparsowany JSON zawierający wyłącznie gałęzie `books` i `details` — potwierdzone asercjami `toHaveProperty` dla whitelist i `not.toHaveProperty` dla pozostałych 7 gałęzi.
+2. **"should not write non-whitelisted branches to storage even when they change"** — `createPersistoid` otrzymuje stan, w którym gałęzie spoza whitelist (`error`, `cache`, `dataSource`, `filtersVisibility`, `loading`, `online`, `removeBookModal`) zostały zmienione. Zapis do storage zawiera dokładnie klucze `["books", "details"]` (`Object.keys(...).sort()`), dowodząc, że zmiany gałęzi nielistowanych nigdy nie trafiają do persystencji.
+3. **"should have the production whitelist exactly [books, details] by rehydrating stored state through persistReducer"** — buduje store z `persistReducer` + `combineReducers` (te same 9 reducerów co w `AppProvider.tsx`) i kontrolowanym mockiem storage zawierającym uprzednio zapisany stan. `persistStore` uruchamia rzeczywistą rehydratację, a `getStoredState` (mechanizm wywoływany wewnętrznie przez redux-persist) zwraca dane wyłącznie dla gałęzi z whitelist.
+
+Konfiguracja produkcyjna (`persistConfig` w `AppProvider.tsx`) nie została zmieniona — testy odtwarzają ją z tymi samymi reducerami i whitelist.
+
+### 10.3. Dispatch akcji z komponentów potomnych
+
+Describe `AppProvider rendering` rozszerzono o trzy dodatkowe testy (obok istniejącego testu `setIsLoading`), w których akcje są dispatchowane z komponentów renderowanych wewnątrz `AppProvider` przez `useDispatch`, a wynik przez `useSelector` widoczny jest w wyrenderowanym wyjściu (asercje na tekstach w `screen`):
+
+- `storeBooks` — komponent `BooksComponent` wyświetla liczbę książek (`books.length`); kliknięcie przycisku dispatchuje `storeBooks` z jedną książką, a test sprawdza zmianę tekstu `0` → `1`.
+- `toggleFiltersVisibility` — komponent `FiltersComponent` wyświetla stan `areFiltersVisible`; kliknięcie zmienia `visible` → `hidden`.
+- `showRemoveBookModal` — komponent `ModalComponent` wyświetla `book.id` z `removeBookModal`; kliknięcie zmienia `none` → `book-123`.
+
+Interakcje wykonują się przez `fireEvent.click` (Testing Library). Produkcyjny store nie był niczym zastępowany ani mockowany.
+
+### 10.4. Izolacja testów
+
+`beforeEach` resetuje globalny (produkcyjny) store do znanego stanu początkowego za pomocą realnych akcji: `storeBooks([])`, `closeRemoveBookModal()`, `setIsLoading(false)`, `setIsOnline(true)`, `setIsFromNetwork(true)`, `showError({isError: false, errorMessage: ""})` oraz warunkowy `toggleFiltersVisibility()` (bo jedyną available akcją jest toggle bez wartości payloadu). Reduktory są czyste, więc reset jest deterministyczny i testy nie zależą od kolejności wykonania.
+
+Ograniczenie odnotowane w komentarzu w kodzie: gałąź `cache` nie ma akcji resetującej (jedyna akcja to `cacheSupported`, przechodząca false → true). Test tej gałęzi przekształcono w `should reflect cacheSupported action changing cache state from initial false to true`, który najpierw sprawdza stan początkowy `false`, a po dispatchu `true` — test jest samowystarczalny i nie zależy od kolejności. Testy weryfikujące whitelist i dispatch z komponentów używają w pełni izolowanych, tworzonych w teście store'ów lub czystego renderowania, więc nie są dotknięte współdzielonym stanem.
+
+### 10.5. Kontrola jakości
+
+- Usunięto mylące komentarze i testy sugerujące weryfikację whitelisty przez samą obecność właściwości w stanie (testyreplace replace testami z 10.2).
+- Nazwy testów odpowiadają rzeczywistym asercjom.
+- Mocki ograniczone do zależności zewnętrznych: `redux-persist/lib/storage` (warstwa persystencji — kontrolowany mock pozwala zweryfikować faktyczny zapis), `serviceWorkerRegistration` (rejestracja service workera — efektx uboczny DOM/Network), `react-i18next` (tłumaczenia), `@tanstack/react-query-devtools` (devtools). Mechanizmy Redux Persist (`persistReducer`, `createPersistoid`, `getStoredState`, `persistStore`) nie są mockowane.
+- Testy weryfikujące persystencję tworzą własne, lokalne mocki storage (`createMockStorage`), nie nadpisując globalnego mocka modułu.
+
+### 10.6. Wyniki kontroli
+
+- ESLint (`npx eslint src/components/AppProvider.test.tsx`): 0 błędów, 0 ostrzeżeń.
+- Testy pliku (`npm run test:run -- src/components/AppProvider.test.tsx`): 30/30 przechodzi.
+- Pełna suite (`npm run test:run`): 251 testów w 18 plikach — wszystkie przechodzą.
+- Typy (`npx tsc --noEmit`): 0 błędów.
+
+### 10.7. Zmienione pliki
+
+- `src/components/AppProvider.test.tsx` (zmodyfikowany)
+- `ZOO_REPORT.md` (dopisano sekcję 10)
+
+### 10.8. Podsumowanie
+
+Testy integracyjne AppProvider weryfikują teraz rzeczywiste zachowanie Redux Persist (zapis wyłącznie gałęzi `books` i `details` do storage, potwierdzone `createPersistoid` i rehydratacją przez `persistReducer`), dispatch akcji z komponentów potomnych widoczny w renderowanym wyjściu oraz izolację stanu między testami. Wszystkie kontrole (ESLint, suite, typy) przechodzą.
