@@ -4,7 +4,7 @@ import { useForm } from "react-hook-form";
 import { useDispatchAction } from "hooks";
 import { columns } from "models";
 import { NotSearchableFields, SearchableFields } from "types";
-import { useSelector } from "react-redux/es/hooks/useSelector";
+import { useSelector } from "react-redux";
 import { areFiltersVisibleSelector } from "store/selectors";
 import { FilterField } from ".";
 

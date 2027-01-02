@@ -449,3 +449,57 @@ Nowy plik: `src/pages/BooksPage/components/BooksTableFilter.test.tsx`
   potwierdzona empirycznie, bez odpytywania po etykiecie (FilterField ukrywa
   skurczona etyquette przez CSS).
 
+## 16. Poprawa importu useSelector w BooksTableFilter
+
+### 16.1. Dokladna zmiana importu
+
+W pliku `src/pages/BooksPage/components/BooksTableFilter.tsx` zmieniono jedyny
+import (wiersz 7) z:
+
+```tsx
+import { useSelector } from "react-redux/es/hooks/useSelector";
+```
+
+na:
+
+```tsx
+import { useSelector } from "react-redux";
+```
+
+Zmiana dotyczy wylacnie sciezki importu - logika komponentu, pozostałe importy
+oraz jakiekolwiek testy nie zostaly zmienione. Import z publicznego punktu
+wejscia `react-redux` gwarantuje, ze modul jest poprawnie zainicjalizowany
+(`initializeUseSelector` wykonywany jako efekt uboczny glowego punktu wejscia),
+wiec problem `uSES not initialized!` nie wystepuje.
+
+### 16.2. Decyzja dotyczaca aliasu Vitest
+
+Po zmianie importu alias w `vitest.config.mts` przestal by zbędny - nie istnieje
+zadny głęboki import `react-redux/es/...` w kodzie zrodlowym (potwierdzone
+przeszukaniem repozytorium). Usunieto wiec wylacznie:
+
+- wpis aliasu `resolve.alias` przekierowujacy `react-redux/es/hooks/useSelector`
+  na `node_modules/react-redux/es/index.js`,
+- zwiazane komentarze opisujace przyczynę aliasu,
+- nieuzywana zmienna `reactReduxEntry` oraz importy `path`/`fileURLToPath`.
+
+Pozostale ustawienia Vitest (`tsconfigPaths`, `globals`, `environment`,
+`setupFiles`, `maxWorkers`) sa nietkniete. Test `BooksTableFilter.test.tsx`
+przechodzi bez aliasu, na publicznym imporcie.
+
+### 16.3. Wyniki kontroli
+
+- Test `src/pages/BooksPage/components/BooksTableFilter.test.tsx`: 6/6 przechodza
+  (bez aliasu w konfiguracji)
+- ESLint (`BooksTableFilter.tsx` + `vitest.config.mts`): 0 problemow
+- Pelna suite: 27 plikow / 295 testow przechodza
+- TypeScript (`npx tsc --noEmit`): 0 bledow
+
+### 16.4. Lista zmienionych plikow
+
+- `src/pages/BooksPage/components/BooksTableFilter.tsx` - zmiana importu
+  `useSelector` na publiczny punkt wejscia `react-redux`
+- `vitest.config.mts` - usuniecie aliasu react-redux oraz zwiazanych komentarzy
+  i nieuzytej zmiennej
+- `ZOO_REPORT.md` - dopisanie sekcji 16 (bez zmian w secsjcjach 1-15)
+
