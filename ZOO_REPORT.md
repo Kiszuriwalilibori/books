@@ -503,3 +503,47 @@ przechodzi bez aliasu, na publicznym imporcie.
   i nieuzytej zmiennej
 - `ZOO_REPORT.md` - dopisanie sekcji 16 (bez zmian w secsjcjach 1-15)
 
+## 17. Etap 1: Testy thunkFetchFromFavorites
+
+### 17.1. Zakres zmian
+
+Utworzono plik testowy `src/store/thunks/thunkFetchFromFavorites.test.ts` (7 testĂłw) weryfikujÄ…cy thunk `thunkFetchFromFavorites` na rzeczywistym magazynie Redux. Nie zmieniono ĹĽadnego kodu produkcyjnego ani konfiguracji.
+
+### 17.2. Konfiguracja rzeczywistego magazynu
+
+- `createRootReducer()` Ĺ‚Ä…czy 9 rzeczywistych reducerĂłw (`books`, `details`, `error`, `cache`, `dataSource`, `filtersVisibility`, `loading`, `online`, `removeBookModal`) przez `combineReducers`.
+- `createTestStore()` tworzy `configureStore` z `serializableCheck.ignoredActions` dla akcji redux-persist (FLUSH, REHYDRATE, PAUSE, PERSIST, PURGE, REGISTER).
+- ĹšwieĹĽy magazyn tworzony w `beforeEach`; czyszczenie `localStorage` w `beforeEach` i `afterEach`, `vi.restoreAllMocks()` w `afterEach`.
+- Thunk dyszowany przez `store.dispatch` z rzutowaniem typĂłw w miejscu dispatchu (thunk oczekuje `RootStateType`; korzeĹ„ testowego magazynu ma ten sam ksztaĹ‚t).
+
+### 17.3. Pokryte scenariusze
+
+1. Pomyslny odczyt ulubionych z localStorage -> `books.books` zawiera zapisane ksiazki, `dataSource.isNetwork` = false (akcja `setIsFromNetwork(false)`).
+2. Pusty magazyn -> `books.books` = [] oraz zrodlo lokalne.
+3. Blad odczytu magazynu -> dispatch `showError` z `errorMessage` rownym `error.message`.
+4. Rzucana wartosc nie-bedaca instancja `Error` -> komunikat awaryjny `Podczas probuy pobrania ulubionych wystapil blad`.
+5. Wzajemne wykluczanie sciezek: sukces nie ustawia stanu bledu; blad nie dispatchuje `storeBooks` ani `setIsFromNetwork` (books puste, `isNetwork` = true).
+6. Ponowne wykonanie odczytuje biezaca tresc magazynu (nowa `FilteredStorage` tworzona przy kazdym dispatchu).
+
+### 17.4. Symulacja bledu odczytu localStorage
+
+`LocalStorage.getAll()` enumeruje klucze prefiksowane petla `for...in`, a nastepnie kazdy odczytuje przez `localStorage.getItem`. Spy na `Storage.prototype.getItem` nie przechwytuje wszystkich wywolan w srodowisku jsdom Vitest (enumeracja `for...in` i wewnetrzne mechanizmy magazynu omijaja czesc sciezek), dlatego zastosowano celowany spy: rzuca wyjatek tylko dla kluczy zaczynajacych sie od prefiksu `window.location.host`, a dla pozostalych kluczy zwraca `null`. Dane testowe sa zasilane PRZED zainstalowaniem spy, poniewaz spy blokowaloby wlasne odczyty podczas rozliczen enumeracji.
+
+### 17.5. Wyniki kontroli
+
+- Testy pliku: 7/7 przechodzi (`src/store/thunks/thunkFetchFromFavorites.test.ts`).
+- ESLint: 0 problemow dla nowego pliku.
+- Pelna suita: 28 plikow / 302 testy â€” wszystkie przechodza.
+- `npx tsc --noEmit`: 0 bledow.
+
+### 17.6. Problemy i ograniczenia
+
+- Spy na `Storage.prototype.getItem` z `mockImplementation` rzucajacym bezwarunkowo nie dziala w tym srodowisku â€” czesc wywolan (enumeracja, obsluzenie wewnetrzne) nie przechodzi przez spy. Rozwiazanie: warunkowy spy rzucajacy tylko dla kluczy z prefiksem hosta.
+- Stan `dataSource` po sukcesie to `isNetwork: false` (rzeczywista nazwa pola w reducerze), nie `isFromNetwork`.
+- `errorReducer` nie przechowuje flagi `isError` â€” zapisuje jedynie `errorMessage` khi `payload.isError === true`.
+
+### 17.7. Lista zmienionych plikow
+
+- `src/store/thunks/thunkFetchFromFavorites.test.ts` (nowy)
+- `ZOO_REPORT.md` (sekcja 17)
+
