@@ -628,3 +628,70 @@ Utworzono plik testowy `src/store/thunks/thunkFetchFromFavorites.test.ts` (7 tes
 - Zmienione: ZOO_REPORT.md (sekcja 18)
 - Brak zmian w kodzie produkcyjnym.
 
+## 19. Etap 3 â€“ testy cienkich hookĂłw Redux i createEndpoints
+
+### 19.1. Utworzone pliki testowe
+
+| Plik                                              | Liczba testĂłw | Wynik          |
+| ------------------------------------------------- | ------------- | -------------- |
+| src/hooks/useTypedSelector.test.tsx               | 2             | 2/2 przechodzi |
+| src/hooks/useDispatchAction.test.tsx              | 4             | 4/4 przechodzi |
+| src/hooks/useGetEndpoints/createEndpoints.test.ts | 4             | 4/4 przechodzi |
+
+ĹÄ…cznie: 10 testĂłw, wszystkie przechodzÄ….
+
+### 19.2. Sprawdzane zachowania
+
+**useTypedSelector (2 testy):**
+
+- Odczyt prawidĹ‚owej wartoĹ›ci (`online.isOnline`) z rzeczywistego Redux store.
+- Reakcja hooka na dispatch `setIsOnline(false)` oraz `storeBooks` â€“ hook zwraca zaktualizowanÄ… wartoĹ›Ä‡ po dispatchu w `act()`.
+
+**useDispatchAction (4 testy):**
+
+- DostÄ™pnoĹ›Ä‡ zbindowanych akcji `storeBooks`, `setIsLoading`, `setIsOnline` (typ function).
+- WywoĹ‚anie `storeBooks` aktualizuje `books.books` (rzeczywisty dispatch przez bindAsyncActions).
+- WywoĹ‚anie `setIsLoading` aktualizuje `loading.isLoading` z `false` na `true`.
+- WywoĹ‚anie `setIsOnline(false)` aktualizuje stan poĹ‚Ä…czenia (`online.isOnline`).
+
+**createEndpoints (4 testy):**
+
+- `totalNumber` mniejszy od `MAX_RESULTS` â†’ jeden endpoint z indeksem 0.
+- `totalNumber` wiÄ™kszy niĹĽ `MAX_RESULTS * 2` â†’ trzy endpointy z indeksami 0, `MAX_RESULTS`, `2 * MAX_RESULTS`.
+- `totalNumber = 0` â†’ tablica z jednym endpointem `path + 0` (rzeczywiste zachowanie pÄ™tli do-while â€“ patrz 19.5).
+- Granice: `MAX_RESULTS` â†’ jeden endpoint; `MAX_RESULTS + 1` â†’ dwa endpointy.
+- `MAX_RESULTS` importowane z rzeczywistej konfiguracji (`src/config.ts`, wartoĹ›Ä‡ 40).
+
+### 19.3. SposĂłb wykorzystania prawdziwego Redux store
+
+- ĹšwieĹĽy store (`createTestStore`) tworzony w kaĹĽdym teĹ›cie przez `configureStore` z 9 rzeczywistymi reducerami (`books`, `details`, `error`, `cache`, `dataSource`, `filtersVisibility`, `loading`, `online`, `removeBookModal`) i konfiguracjÄ… `serializableCheck.ignoredActions: [FLUSH, REHYDRATE, PAUSE, PERSIST, PURGE, REGISTER]`.
+- Hooki renderowane przez minimalny komponent testowy (`HookWrapper`) w `<Provider store={store}>`, wynik przechwytywany przez mutowalny holder (`{ current }`) aktualizowany przy kaĹĽdym renderze.
+- Dispatchy realizowane w `act()`, aby wymusiÄ‡ ponowny render hooka i odczyt najnowszego stanu.
+- `createEndpoints` testowany jako czysta funkcja â€“ bez store (brak zaleĹĽnoĹ›ci od Redux).
+
+### 19.4. Zastosowane mocki i uzasadnienie
+
+- Brak mockĂłw. Wszystkie trzy pliki testujÄ… rzeczywiste zachowania:
+    - `useTypedSelector` â€“ rzeczywisty `useSelector` z react-redux (bez mockowania react-redux ani selektorĂłw).
+    - `useDispatchAction` â€“ rzeczywiste `bindActionCreators` i `actionCreators` z `store/index` (bez mockowania bindActionCreators ani Redux).
+    - `createEndpoints` â€“ czysta funkcja z rzeczywistym `MAX_RESULTS` z konfiguracji.
+
+### 19.5. Wyniki kontroli jakoĹ›ci
+
+- Testy kaĹĽdego pliku osobno: useTypedSelector 2/2, useDispatchAction 4/4, createEndpoints 4/4.
+- ESLint (kaĹĽdy plik osobno + Ĺ‚Ä…cznie): 0 problemĂłw.
+- PeĹ‚na suite (`npm run test:run`): **35 plikĂłw / 332 testy** przechodzÄ… (baseline po Etapie 2: 32 pliki / 322 testy; +3 pliki, +10 testĂłw).
+- `npx tsc --noEmit`: 0 bĹ‚Ä™dĂłw.
+
+### 19.6. OdstÄ™pstwa i obserwacje
+
+- **`createEndpoints` dla `totalNumber = 0`**: specyfikacja oczekiwaĹ‚a pustej tablicy, jednak rzeczywista implementacja uĹĽywa pÄ™tli `do...while`, ktĂłra dla `numberOfPages = 0` i tak wykonuje jednÄ… iteracjÄ™ â€” zwraca `["path0"]`. Test dokumentuje rzeczywiste zachowanie (oczekiwanie zgodne z implementacjÄ…), nie naprawiono kodu produkcyjnego.
+- Import `React` usuniÄ™ty z dwĂłch plikĂłw `.tsx` (TS6133 â€“ nieuĹĽywany przy JSX runtime automatycznym); zachowanie testĂłw bez zmian.
+- `useAppDispatch` i `useFavoriteBooks` pominiÄ™te zgodnie z zakresem zadania.
+
+### 19.7. Lista zmienionych plikĂłw
+
+- Nowe: src/hooks/useTypedSelector.test.tsx, src/hooks/useDispatchAction.test.tsx, src/hooks/useGetEndpoints/createEndpoints.test.ts
+- Zmienione: ZOO_REPORT.md (sekcja 19)
+- Brak zmian w kodzie produkcyjnym i konfiguracji.
+
