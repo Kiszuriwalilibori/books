@@ -234,3 +234,58 @@ Ograniczenie odnotowane w komentarzu w kodzie: gałąź `cache` nie ma akcji res
 ### 10.8. Podsumowanie
 
 Testy integracyjne AppProvider weryfikują teraz rzeczywiste zachowanie Redux Persist (zapis wyłącznie gałęzi `books` i `details` do storage, potwierdzone `createPersistoid` i rehydratacją przez `persistReducer`), dispatch akcji z komponentów potomnych widoczny w renderowanym wyjściu oraz izolację stanu między testami. Wszystkie kontrole (ESLint, suite, typy) przechodzą.
+
+## 11. Ostateczna poprawa izolacji testów AppProvider
+
+### 11.1. Problem
+
+Reset stanu globalnego (produkcyjnego) store przez dispatch akcji w `beforeEach` nie przywracał wszystkich gałęzi do stanu początkowego:
+
+- `cache` nie ma akcji resetującej (jedyna akcja `cacheSupported` przechodzi tylko false → true),
+- ustawienia sortowania w `books` nie były resetowane,
+- inne potencjalne zmiany stanu (np. kolejkowanie `details`, `numberOfPages`) nie były objęte resetem.
+
+### 11.2. Stosowane rozwiązanie
+
+W [`src/components/AppProvider.test.tsx`](src/components/AppProvider.test.tsx) dodano funkcję pomocniczą [`createTestStore()`](src/components/AppProvider.test.tsx:63), która tworzy świeży store dla każdego testu z:
+
+- tymi samymi rzeczywistymi reducerami co produkcyjny `AppProvider` (`createRootReducer()` — `combineReducers` z wszystkich 9 reducerów z `store/reducers`),
+- tą samą konfiguracją middleware Redux Toolkit (`serializableCheck` + `ignoredActions: [FLUSH, REHYDRATE, PAUSE, PERSIST, PURGE, REGISTER]`) co w `AppProvider.tsx`.
+
+Każdy test dostaje niezależną instancję store — rzeczywista izolacja bez resetowania globalnego store. Reduktory i mechanizmy Redux Toolkit nie są mockowane. Kod produkcyjny nie został zmodyfikowany.
+
+### 11.3. Rozdział testów na dwie grupy
+
+Zgodnie z wymaganiem, `AppProvider` używa eksportowanego globalnego store — testy nie udają, że korzystają ze store testowego:
+
+1. **"AppProvider integration (production store)"** — testy sprawdzające rzeczywisty produkcyjny store i jego Provider:
+    - renderowanie komponentów potomnych w `AppProvider`,
+    - dostępność produkcyjnego store w komponencie potomnym (`useSelector` zwraca gałąź stanu równą `store.getState().books` — dowód podłączenia Providera).
+      Testy tej grupy są wyłącznie odczytowe (bez dispatchów), więc nie modyfikują globalnego stanu i nie zakładają jego resetowalności.
+
+2. **Pozostałe grupy** korzystają ze świeżego store z `createTestStore()`:
+    - "Store configuration (fresh store)" — 10 testów rejestracji reducerów i stanów początkowych (każdy na swoim świeżym store),
+    - "Redux actions from components (fresh store)" — 9 testów dispatchu akcji,
+    - "Middleware configuration (fresh store)" — 2 testy middleware,
+    - "Child component dispatch (fresh store via Provider)" — 4 testy dispatchu z komponentów potomnych przez `useDispatch`/`useSelector` + `fireEvent`, gdzie komponenty są renderowane w `Provider` ze świeżym store (uczciwe oznaczenie — to nie jest `AppProvider`, ale izołowany Provider z realnym store).
+
+### 11.4. Cykl życia Redux Persist
+
+- Testy z `createPersistoid` wywołują `await persistoid.flush()` — `flush()` przetwarza kolejkę kluczy i czyści wewnętrzny `setInterval` tworzony przez `createPersistoid`, więc nie zostawia otwartych timerów.
+- Test rehydratacji z `persistStore` ma blok `try/finally`: w `finally` wywoływane są `persistor.pause()` oraz `await persistor.flush()`, co zamyka aktywny persistor i kończy cykl życia persystencji — bez otwartych timerów i wiszących zadań asynchronicznych.
+
+### 11.5. Wyniki kontroli
+
+- ESLint (`npx eslint src/components/AppProvider.test.tsx`): 0 błędów, 0 ostrzeżeń.
+- Testy pliku (`npm run test:run -- src/components/AppProvider.test.tsx`): 30/30 przechodzi.
+- Pełna suite (`npm run test:run`): 251 testów w 18 plikach — wszystkie przechodzą.
+- Typy (`npx tsc --noEmit`): 0 błędów.
+
+### 11.6. Zmienione pliki
+
+- `src/components/AppProvider.test.tsx` (zmodyfikowany)
+- `ZOO_REPORT.md` (dopisano sekcję 11)
+
+### 11.7. Podsumowanie
+
+Izolacja testów AppProvider została zapewniona przez świeży store (`createTestStore`) z rzeczywistymi reducerami i identyczną konfiguracją middleware dla każdego testu modyfikującego stan. Testy globalnego store są wyłącznie odczytowe i nie zakładają resetowalności stanu. Testy Redux Persist sprzątają cykl życia persystencji (`flush`, `pause`), nie pozostawiając aktywnych persistorów ani timerów.

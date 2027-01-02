@@ -7,17 +7,24 @@
  *   wyłącznie dla gałęzi z whitelist ["books", "details"],
  * - konfigurację middleware (akcje standardowe i akcje persist).
  *
- * Uwaga o izolacji: produkcyjny store jest单onką współdzieloną między testami
- * w tym pliku, więc przed każdym testem przywracamy znany stan początkowy
- * za pomocą realnych akcji (reduktory są czyste, więc stan jest deterministyczny).
+ * Izolacja testów:
+ * - Grupa "AppProvider integration (production store)" sprawdza rzeczywisty,
+ *   globalny store produkcyjny i jego Provider. Testy w tej grupie są odczytowe
+ *   (bez dispatchy) lub ograniczają skutki uboczne, bo stan globalnego store
+ *   nie jest resetowalnymi akcjami (np. gałąź cache nie ma akcji resetującej).
+ * - Pozostałe grupy korzystają ze świeżego store tworzonego przez
+ *   createTestStore() z tymi samymi rzeczywistymi reducerami i tą samą
+ *   konfiguracją middleware (serializableCheck + ignoredActions) co w produkcji.
+ * - TestyRedux Persist sprzątają cykl życia persystencji (persistor.pause/flush),
+ *   nie pozostawiając aktywnych persistorów ani timerów.
  */
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { useSelector, useDispatch } from "react-redux";
+import { useSelector, useDispatch, Provider } from "react-redux";
 import { configureStore } from "@reduxjs/toolkit";
 import { combineReducers } from "redux";
-import { PAUSE } from "redux-persist";
+import { FLUSH, REHYDRATE, PAUSE, PERSIST, PURGE, REGISTER } from "redux-persist";
 
 // Mocki zewnętrznych zależności - MUSZĄ być przed importem AppProvider
 vi.mock("redux-persist/lib/storage", () => ({
@@ -45,8 +52,36 @@ vi.mock("@tanstack/react-query-devtools", () => ({
 /* eslint-disable import/first */
 import AppProvider, { store, RootStateType } from "./AppProvider";
 import { booksReducer, cacheReducer, dataSourceReducer, detailsReducer, errorReducer, filtersVisibilityReducer, loadingReducer, onlineReducer, removeBookModalReducer } from "store/reducers";
-import { storeBooks, sortBooks, cacheSupported, setIsLoading, setIsOnline, setIsFromNetwork, toggleFiltersVisibility, showRemoveBookModal, showError, closeRemoveBookModal } from "store/actionCreators";
+import { storeBooks, sortBooks, cacheSupported, setIsLoading, setIsOnline, setIsFromNetwork, toggleFiltersVisibility, showRemoveBookModal, showError } from "store/actionCreators";
 /* eslint-enable import/first */
+
+// Root reducer złożony z tych samych rzeczywistych reducerów co w AppProvider.tsx
+const createRootReducer = () =>
+    combineReducers({
+        books: booksReducer,
+        details: detailsReducer,
+        error: errorReducer,
+        cache: cacheReducer,
+        dataSource: dataSourceReducer,
+        filtersVisibility: filtersVisibilityReducer,
+        loading: loadingReducer,
+        online: onlineReducer,
+        removeBookModal: removeBookModalReducer,
+    });
+
+// Świeży store z tą samą konfiguracją middleware (serializableCheck + ignoredActions)
+// co produkcyjny store w AppProvider.tsx. Każdy test dostaje niezależną instancję,
+// co daje rzeczywistą izolację stanu bez resetowania globalnego store.
+const createTestStore = () =>
+    configureStore({
+        reducer: createRootReducer(),
+        middleware: getDefaultMiddleware =>
+            getDefaultMiddleware({
+                serializableCheck: {
+                    ignoredActions: [FLUSH, REHYDRATE, PAUSE, PERSIST, PURGE, REGISTER],
+                },
+            }),
+    });
 
 type MockStorageData = { [key: string]: string };
 
@@ -67,30 +102,47 @@ const createMockStorage = (initialData: MockStorageData = {}) => {
 };
 
 describe("AppProvider integration", () => {
-    beforeEach(() => {
-        // Izolacja testów: reset globalnego store do znanego stanu początkowego
-        // za pomocą realnych akcji (reduktory są czyste, więc stan jest deterministyczny).
-        // Testy nie zależą od kolejności wykonania.
-        store.dispatch(storeBooks([]));
-        store.dispatch(closeRemoveBookModal());
-        store.dispatch(setIsLoading(false));
-        store.dispatch(setIsOnline(true));
-        store.dispatch(setIsFromNetwork(true));
-        store.dispatch(showError({ isError: false, errorMessage: "" }));
-        // filtersVisibility: toggle przywraca stan początkowy tylko jeśli zmieniony
-        if (!store.getState().filtersVisibility.areFiltersVisible) {
-            store.dispatch(toggleFiltersVisibility());
-        }
-        // cache: jedyną akcją jest cacheSupported (false -> true), brak akcji resetującej.
-        // Test "initial state for cache reducer" sprawdza cache.isSupported === false,
-        // więc musi być uruchomiony przed pierwszym dispatchem cacheSupported().
-        // Dzięki addDefaultCase(() => {}) w reducerach, nieuregulowane akcje nie
-        // zmieniają stanu - dispatch powyższych akcji nie dotyka gałęzi cache.
+    describe("AppProvider integration (production store)", () => {
+        // Testy grupy sprawdzają rzeczywisty produkcyjny store i Provider.
+        // Nie dispatchują akcji - nie мodyfikują więc globalnego stanu.
+        it("should render children components", () => {
+            const TestComponent = () => <div data-testid="test-child">Test Child</div>;
+
+            render(
+                <AppProvider>
+                    <TestComponent />
+                </AppProvider>
+            );
+
+            expect(screen.getByTestId("test-child")).toBeInTheDocument();
+        });
+
+        it("should provide the production store to child components via Provider", () => {
+            let capturedBooks: RootStateType["books"] | undefined;
+
+            const StateConsumer = () => {
+                capturedBooks = useSelector((state: RootStateType) => state.books);
+                return <div data-testid="state-consumer">State Consumer</div>;
+            };
+
+            render(
+                <AppProvider>
+                    <StateConsumer />
+                </AppProvider>
+            );
+
+            expect(screen.getByTestId("state-consumer")).toBeInTheDocument();
+            // useSelector w komponencie potomnym zwraca gałąź stanu z tego samego
+            // store, który eksportuje AppProvider (dowód podłączenia Providera)
+            expect(capturedBooks).toBeDefined();
+            expect(capturedBooks).toEqual(store.getState().books);
+        });
     });
 
-    describe("Store configuration", () => {
+    describe("Store configuration (fresh store)", () => {
         it("should have all reducers registered with correct initial state", () => {
-            const state = store.getState();
+            const testStore = createTestStore();
+            const state = testStore.getState();
 
             expect(state).toHaveProperty("books");
             expect(state).toHaveProperty("details");
@@ -104,9 +156,9 @@ describe("AppProvider integration", () => {
         });
 
         it("should have correct initial state for books reducer", () => {
-            const state = store.getState();
+            const testStore = createTestStore();
 
-            expect(state.books).toEqual({
+            expect(testStore.getState().books).toEqual({
                 books: [],
                 currentPageNumber: 1,
                 errorMessage: "",
@@ -116,55 +168,58 @@ describe("AppProvider integration", () => {
             });
         });
 
-        it("should reflect cacheSupported action changing cache state from initial false to true", () => {
-            // Uwaga: gałąź cache nie ma akcji resetującej (jedyna akcja to cacheSupported),
-            // więc test dispatchuje akcję i sprawdź pełny cykl: false (initial) -> true.
-            expect(store.getState().cache).toEqual({ isSupported: false });
+        it("should have correct initial state for cache reducer", () => {
+            const testStore = createTestStore();
 
-            store.dispatch(cacheSupported());
-
-            expect(store.getState().cache).toEqual({ isSupported: true });
+            expect(testStore.getState().cache).toEqual({ isSupported: false });
         });
 
         it("should have correct initial state for dataSource reducer", () => {
-            const state = store.getState();
-            expect(state.dataSource).toEqual({ isNetwork: true });
+            const testStore = createTestStore();
+
+            expect(testStore.getState().dataSource).toEqual({ isNetwork: true });
         });
 
         it("should have correct initial state for loading reducer", () => {
-            const state = store.getState();
-            expect(state.loading).toEqual({ isLoading: false });
+            const testStore = createTestStore();
+
+            expect(testStore.getState().loading).toEqual({ isLoading: false });
         });
 
         it("should have correct initial state for online reducer", () => {
-            const state = store.getState();
-            expect(state.online).toEqual({ isOnline: true });
+            const testStore = createTestStore();
+
+            expect(testStore.getState().online).toEqual({ isOnline: true });
         });
 
         it("should have correct initial state for filtersVisibility reducer", () => {
-            const state = store.getState();
-            expect(state.filtersVisibility).toEqual({ areFiltersVisible: true });
+            const testStore = createTestStore();
+
+            expect(testStore.getState().filtersVisibility).toEqual({ areFiltersVisible: true });
         });
 
         it("should have correct initial state for removeBookModal reducer", () => {
-            const state = store.getState();
-            expect(state.removeBookModal).toEqual({
+            const testStore = createTestStore();
+
+            expect(testStore.getState().removeBookModal).toEqual({
                 isRemoveBookModalVisible: false,
                 book: null,
             });
         });
 
         it("should have correct initial state for details reducer", () => {
-            const state = store.getState();
-            expect(state.details).toEqual({
+            const testStore = createTestStore();
+
+            expect(testStore.getState().details).toEqual({
                 booksWithDetailedInfo: [],
                 currentBookWithDetailedInfoIndex: 0,
             });
         });
 
         it("should have correct initial state for error reducer", () => {
-            const state = store.getState();
-            expect(state.error).toEqual({ errorMessage: "" });
+            const testStore = createTestStore();
+
+            expect(testStore.getState().error).toEqual({ errorMessage: "" });
         });
     });
 
@@ -196,6 +251,8 @@ describe("AppProvider integration", () => {
                 removeBookModal: { isRemoveBookModalVisible: false, book: null },
             });
 
+            // flush() przetwarza kolejkę kluczy i czyści wewnętrzny setInterval
+            // createPersistoid - nie zostawia otwartych timerów po teście
             await persistoid.flush();
 
             expect(mockStorage.setItem).toHaveBeenCalledTimes(1);
@@ -250,8 +307,8 @@ describe("AppProvider integration", () => {
             expect(Object.keys(persistedData).sort()).toEqual(["books", "details"]);
         });
 
-        it("should have the production whitelist exactly [books, details] by rehydrating stored state through persistReducer", async () => {
-            const { persistReducer, persistStore } = await import("redux-persist");
+        it("should rehydrate only whitelisted branches from storage through persistReducer and persistStore", async () => {
+            const { persistReducer, persistStore, getStoredState } = await import("redux-persist");
 
             // Symuluj stan zapisany przez produkcyjną konfigurację (whitelist books+details)
             const storedPayload = {
@@ -260,124 +317,130 @@ describe("AppProvider integration", () => {
             };
             const mockStorage = createMockStorage({ "persist:root": JSON.stringify(storedPayload) });
 
-            const rootReducer = combineReducers({
-                books: booksReducer,
-                details: detailsReducer,
-                error: errorReducer,
-                cache: cacheReducer,
-                dataSource: dataSourceReducer,
-                filtersVisibility: filtersVisibilityReducer,
-                loading: loadingReducer,
-                online: onlineReducer,
-                removeBookModal: removeBookModalReducer,
-            });
-
             const persistedReducer = persistReducer(
                 {
                     key: "root",
                     storage: mockStorage,
                     whitelist: ["books", "details"],
                 },
-                rootReducer
+                createRootReducer()
             );
 
             const testStore = configureStore({ reducer: persistedReducer });
-            persistStore(testStore);
+            const persistor = persistStore(testStore);
 
-            // Odczyt stanu z storage przez rzeczywisty mechanizm redux-persist
-            // (getStoredState wywoływany wewnętrznie przez persistStore) zwraca
-            // dane wyłącznie dla gałęzi z whitelist
-            const { getStoredState } = await import("redux-persist");
-            const restoredState = await getStoredState({ key: "root", storage: mockStorage, whitelist: ["books", "details"] });
+            try {
+                // Odczyt stanu z storage przez rzeczywisty mechanizm redux-persist
+                // (getStoredState wywoływany wewnętrznie przez persistStore) zwraca
+                // dane wyłącznie dla gałęzi z whitelist
+                const restoredState = await getStoredState({ key: "root", storage: mockStorage, whitelist: ["books", "details"] });
 
-            expect(restoredState).toBeDefined();
-            expect(Object.keys(restoredState as object).sort()).toEqual(["books", "details"]);
+                expect(restoredState).toBeDefined();
+                expect(Object.keys(restoredState as object).sort()).toEqual(["books", "details"]);
 
-            // Po rehydratacji gałęzie books i details mają stan z storage,
-            // pozostałe zachowują swoje wartości początkowe
-            await new Promise(resolve => setTimeout(resolve, 50));
-            const state = testStore.getState();
-            expect(state.books.books).toEqual([]);
-            expect(state.loading).toEqual({ isLoading: false });
-            expect(state.online).toEqual({ isOnline: true });
+                // Po rehydratacji gałęzie books i details mają stan z storage,
+                // pozostałe zachowują swoje wartości początkowe
+                await new Promise(resolve => setTimeout(resolve, 50));
+                const state = testStore.getState();
+                expect(state.books.books).toEqual([]);
+                expect(state.loading).toEqual({ isLoading: false });
+                expect(state.online).toEqual({ isOnline: true });
+            } finally {
+                // Sprzątanie cyklu życia persystencji: pauda i flush zamykają
+                // aktywny persistor, nie pozostawiając timerów ani zapisów
+                persistor.pause();
+                await persistor.flush();
+            }
         });
     });
 
-    describe("Redux actions from components", () => {
+    describe("Redux actions from components (fresh store)", () => {
         it("should update books state when storeBooks action is dispatched", () => {
+            const testStore = createTestStore();
             const mockBooks = [{ id: "1", title: "Test Book", authors: ["Author"], publishedDate: "2023", categories: [], language: "en" }];
 
-            store.dispatch(storeBooks(mockBooks));
+            testStore.dispatch(storeBooks(mockBooks));
 
-            const state = store.getState();
-            expect(state.books.books).toEqual(mockBooks);
+            expect(testStore.getState().books.books).toEqual(mockBooks);
         });
 
         it("should update sort state when sortBooks action is dispatched", () => {
-            store.dispatch(sortBooks("title"));
+            const testStore = createTestStore();
 
-            const state = store.getState();
-            expect(state.books.sort.currentSortColumn).toBe("title");
+            testStore.dispatch(sortBooks("title"));
+
+            expect(testStore.getState().books.sort.currentSortColumn).toBe("title");
         });
 
         it("should update cache state when cacheSupported action is dispatched", () => {
-            store.dispatch(cacheSupported());
+            const testStore = createTestStore();
 
-            const state = store.getState();
-            expect(state.cache.isSupported).toBe(true);
+            expect(testStore.getState().cache).toEqual({ isSupported: false });
+
+            testStore.dispatch(cacheSupported());
+
+            expect(testStore.getState().cache).toEqual({ isSupported: true });
         });
 
         it("should update loading state when setIsLoading action is dispatched", () => {
-            store.dispatch(setIsLoading(true));
+            const testStore = createTestStore();
 
-            const state = store.getState();
-            expect(state.loading.isLoading).toBe(true);
+            testStore.dispatch(setIsLoading(true));
+
+            expect(testStore.getState().loading.isLoading).toBe(true);
         });
 
         it("should update online state when setIsOnline action is dispatched", () => {
-            store.dispatch(setIsOnline(false));
+            const testStore = createTestStore();
 
-            const state = store.getState();
-            expect(state.online.isOnline).toBe(false);
+            testStore.dispatch(setIsOnline(false));
+
+            expect(testStore.getState().online.isOnline).toBe(false);
         });
 
         it("should update dataSource state when setIsFromNetwork action is dispatched", () => {
-            store.dispatch(setIsFromNetwork(false));
+            const testStore = createTestStore();
 
-            const state = store.getState();
-            expect(state.dataSource.isNetwork).toBe(false);
+            testStore.dispatch(setIsFromNetwork(false));
+
+            expect(testStore.getState().dataSource.isNetwork).toBe(false);
         });
 
         it("should update filtersVisibility state when toggleFiltersVisibility action is dispatched", () => {
-            store.dispatch(toggleFiltersVisibility());
+            const testStore = createTestStore();
 
-            const state = store.getState();
-            expect(state.filtersVisibility.areFiltersVisible).toBe(false);
+            testStore.dispatch(toggleFiltersVisibility());
+
+            expect(testStore.getState().filtersVisibility.areFiltersVisible).toBe(false);
         });
 
         it("should update removeBookModal state when showRemoveBookModal action is dispatched", () => {
-            store.dispatch(showRemoveBookModal({ id: "test-book" }));
+            const testStore = createTestStore();
 
-            const state = store.getState();
-            expect(state.removeBookModal.isRemoveBookModalVisible).toBe(true);
-            expect(state.removeBookModal.book).toEqual({ id: "test-book" });
+            testStore.dispatch(showRemoveBookModal({ id: "test-book" }));
+
+            expect(testStore.getState().removeBookModal.isRemoveBookModalVisible).toBe(true);
+            expect(testStore.getState().removeBookModal.book).toEqual({ id: "test-book" });
         });
 
         it("should update error state when showError action is dispatched", () => {
-            store.dispatch(showError({ isError: true, errorMessage: "Test error" }));
+            const testStore = createTestStore();
 
-            const state = store.getState();
-            expect(state.error.errorMessage).toBe("Test error");
+            testStore.dispatch(showError({ isError: true, errorMessage: "Test error" }));
+
+            expect(testStore.getState().error.errorMessage).toBe("Test error");
         });
     });
 
-    describe("Middleware configuration", () => {
+    describe("Middleware configuration (fresh store)", () => {
         it("should not throw errors on standard Redux actions", () => {
+            const testStore = createTestStore();
+
             expect(() => {
-                store.dispatch(storeBooks([]));
-                store.dispatch(sortBooks("title"));
-                store.dispatch(cacheSupported());
-                store.dispatch(setIsLoading(false));
+                testStore.dispatch(storeBooks([]));
+                testStore.dispatch(sortBooks("title"));
+                testStore.dispatch(cacheSupported());
+                testStore.dispatch(setIsLoading(false));
             }).not.toThrow();
         });
 
@@ -385,46 +448,22 @@ describe("AppProvider integration", () => {
             // Persist actions są dispatchowane wewnętrznie przez redux-persist
             // z odpowiednimi payloadami. Testujemy tylko PAUSE który nie wymaga
             // skomplikowanej obsługi wewnętrznej.
+            const testStore = createTestStore();
+
             expect(() => {
-                store.dispatch({ type: PAUSE });
+                testStore.dispatch({ type: PAUSE });
             }).not.toThrow();
         });
     });
 
-    describe("AppProvider rendering", () => {
-        it("should render children components", () => {
-            const TestComponent = () => <div data-testid="test-child">Test Child</div>;
-
-            render(
-                <AppProvider>
-                    <TestComponent />
-                </AppProvider>
-            );
-
-            expect(screen.getByTestId("test-child")).toBeInTheDocument();
-        });
-
-        it("should provide store to child components via Provider", () => {
-            let storeState: RootStateType | undefined;
-
-            const StateConsumer = () => {
-                storeState = useSelector((state: RootStateType) => state);
-                return <div data-testid="state-consumer">State Consumer</div>;
-            };
-
-            render(
-                <AppProvider>
-                    <StateConsumer />
-                </AppProvider>
-            );
-
-            expect(screen.getByTestId("state-consumer")).toBeInTheDocument();
-            expect(storeState).toBeDefined();
-            expect(storeState).toHaveProperty("books");
-            expect(storeState).toHaveProperty("details");
-        });
-
+    describe("Child component dispatch (fresh store via Provider)", () => {
+        // Testy dispatchu z komponentów potomnych korzystają ze świeżego store
+        // podłączonego przez Provider (react-redux). AppProvider używa globalnego
+        // store, którego stan nie jest resetowalny, więc testy modyfikujące stan
+        // nie mogą korzystać z globalnego store bez zależności od kolejności.
         it("should allow dispatching actions from child components", () => {
+            const testStore = createTestStore();
+
             const DispatchComponent = () => {
                 const dispatch = useDispatch();
                 const isLoading = useSelector((state: RootStateType) => state.loading.isLoading);
@@ -440,9 +479,9 @@ describe("AppProvider integration", () => {
             };
 
             render(
-                <AppProvider>
+                <Provider store={testStore}>
                     <DispatchComponent />
-                </AppProvider>
+                </Provider>
             );
 
             expect(screen.getByTestId("loading-state")).toHaveTextContent("not loading");
@@ -453,6 +492,8 @@ describe("AppProvider integration", () => {
         });
 
         it("should allow dispatching storeBooks from child component and see updated books in rendered output", () => {
+            const testStore = createTestStore();
+
             const BooksComponent = () => {
                 const dispatch = useDispatch();
                 const books = useSelector((state: RootStateType) => state.books.books);
@@ -468,9 +509,9 @@ describe("AppProvider integration", () => {
             };
 
             render(
-                <AppProvider>
+                <Provider store={testStore}>
                     <BooksComponent />
-                </AppProvider>
+                </Provider>
             );
 
             expect(screen.getByTestId("books-count")).toHaveTextContent("0");
@@ -481,6 +522,8 @@ describe("AppProvider integration", () => {
         });
 
         it("should allow dispatching toggleFiltersVisibility from child component", () => {
+            const testStore = createTestStore();
+
             const FiltersComponent = () => {
                 const dispatch = useDispatch();
                 const areFiltersVisible = useSelector((state: RootStateType) => state.filtersVisibility.areFiltersVisible);
@@ -496,9 +539,9 @@ describe("AppProvider integration", () => {
             };
 
             render(
-                <AppProvider>
+                <Provider store={testStore}>
                     <FiltersComponent />
-                </AppProvider>
+                </Provider>
             );
 
             expect(screen.getByTestId("filters-state")).toHaveTextContent("visible");
@@ -509,6 +552,8 @@ describe("AppProvider integration", () => {
         });
 
         it("should allow dispatching showRemoveBookModal from child component", () => {
+            const testStore = createTestStore();
+
             const ModalComponent = () => {
                 const dispatch = useDispatch();
                 const modalBook = useSelector((state: RootStateType) => state.removeBookModal.book);
@@ -524,9 +569,9 @@ describe("AppProvider integration", () => {
             };
 
             render(
-                <AppProvider>
+                <Provider store={testStore}>
                     <ModalComponent />
-                </AppProvider>
+                </Provider>
             );
 
             expect(screen.getByTestId("modal-book")).toHaveTextContent("none");
