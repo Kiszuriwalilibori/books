@@ -1,0 +1,64 @@
+# Raport z realizacji zadania: testy reducerów Redux
+
+## 1. Lista utworzonych plików testowych
+
+Zadanie objectwało uzupełnienie testów dla ośmiu reducerów Redux. Poniżej znajduje się lista utworzonych plików:
+
+1. `src/store/reducers/cacheReducer.test.ts`
+2. `src/store/reducers/dataSourceReducer.test.ts`
+3. `src/store/reducers/detailsReducer.test.ts`
+4. `src/store/reducers/errorReducer.test.ts`
+5. `src/store/reducers/filtersVisibilityReducer.test.ts`
+6. `src/store/reducers/loadingReducer.test.ts`
+7. `src/store/reducers/onlineReducer.test.ts`
+8. `src/store/reducers/removeBookModalReducer.test.ts`
+
+## 2. Szczegóły pokrycia testami
+
+Każdy reducer został przetestowany pod kątem:
+
+- zwracania poprawnego stanu początkowego,
+- obsługi wszystkich zdefiniowanych akcji (zmiana stanu zgodnie z implementacją),
+- zachowania niezmienności stanu (zwracanie tej samej referencji) przy nieznanych akcjach.
+
+| Plik testowy                       | Liczba testów | Pokryte akcje                                            |
+| ---------------------------------- | ------------- | -------------------------------------------------------- |
+| `cacheReducer.test.ts`             | 3             | `cacheSupported`                                         |
+| `dataSourceReducer.test.ts`        | 4             | `setIsFromNetwork`                                       |
+| `detailsReducer.test.ts`           | 6             | `fetchDetails`, `showPreviousDetails`, `showNextDetails` |
+| `errorReducer.test.ts`             | 4             | `showError`                                              |
+| `filtersVisibilityReducer.test.ts` | 4             | `toggleFiltersVisibility`                                |
+| `loadingReducer.test.ts`           | 4             | `setIsLoading`                                           |
+| `onlineReducer.test.ts`            | 4             | `setIsOnline`                                            |
+| `removeBookModalReducer.test.ts`   | 4             | `showRemoveBookModal`, `closeRemoveBookModal`            |
+
+## 3. Wynik kontroli ESLint
+
+Każdy z ośmiu plików testowych przeszedł pomyślnie kontrolę ESLint (`npx eslint <plik>`) bez żadnych błędów ani ostrzeżeń.
+
+## 4. Wynik pełnej suite testów
+
+Wszystkie testy w projekcie (209 testów w 17 plikach) zakończyły się sukcesem.
+Uruchomiono polecenie: `npm run test:run`.
+
+## 5. Wynik kontroli typów (TypeScript)
+
+Polecenie `npx tsc --noEmit` zakończyło się sukcesem. Nie wykryto błędów typów w nowo dodanych plikach testowych ani w kodzie produkcyjnym.
+
+## 6. Zmianione i nowe pliki
+
+- Nowe pliki:
+    - `src/store/reducers/cacheReducer.test.ts`
+    - `src/store/reducers/dataSourceReducer.test.ts`
+    - `src/store/reducers/detailsReducer.test.ts`
+    - `src/store/reducers/errorReducer.test.ts`
+    - `src/store/reducers/filtersVisibilityReducer.test.ts`
+    - `src/store/reducers/loadingReducer.test.ts`
+    - `src/store/reducers/onlineReducer.test.ts`
+    - `src/store/reducers/removeBookModalReducer.test.ts`
+- Zmodyfikowane pliki:
+    - Brak (zmiany dotyczyły wyłącznie nowych testów).
+
+## 7. Podsumowanie
+
+Zadanie zostało zrealizowane zgodnie z wymaganiami. Wszystkie testy przechodzą, kontrola ESLint oraz TypeScript nie zgłasza problemów. Branch `test/redux-remaining-reducers` został przygotowany do scalenia.
