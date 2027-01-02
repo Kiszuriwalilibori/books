@@ -759,3 +759,51 @@ Utworzono plik testowy `src/store/thunks/thunkFetchFromFavorites.test.ts` (7 tes
 - `src/hooks/useGetEndpoints/useGetEndpoints.test.tsx` (nowy)
 - `ZOO_REPORT.md` (Sekcja 20)
 
+## 21. Etap 5: testy hooka useFetchBooks
+
+### 21.1. Utworzone pliki testowe
+
+- `src/hooks/useFetchBooks.test.tsx` — 11 testów dla hooka `useFetchBooks` (`fetchBooksFromAPI`).
+
+### 21.2. Sprawdzane scenariusze
+
+1. Inicjacja pobierania — `fetchBooksFromAPI` wywołuje `fetch` z pierwszym indeksem (`path + "0"`), ustawia `isLoading` na `true` w magazynie.
+2. Rekurencyjne pobieranie kolejnych stron — łańcuch 4 odpowiedzi z `items` (indeksy 0/40/80/120), książki gromadzone przez realne `addBooks`/`increaseCounter`, po zakończeniu `storeBooks`, `isFromNetwork: true`, `isLoading: false`, nawigacja na `/books` i komunikat sukcesu.
+3. Zakończenie łańcucha — sformatowane książki (`formatFetchedDataAsBooks`) trafiają do magazynu.
+4. Brak wyników — `handleNotFound`: ostrzeżenie w snackbarze, `isLoading: false`.
+5. Odrzucenie `fetch` (sieć) — `handleError` z komunikatem `error: networkError`, `showError`, `isLoading: false`, nawigacja na `/error`.
+6. Odpowiedź HTTP 500 — komunikat zawiera `HTTP error! status: 500`.
+7. Kod błędu w odpowiedzi (`code: 404`) — `isErrorCode` aktywuje `handleError(response)`.
+8. Odpowiedź z polem `error` bez `items` — `handleError(response)`.
+9. Filtrowanie po `subject:` w URL — client-side filtrowanie (`filterBooksBySubject`), tylko pasujące książki trafiają do magazynu.
+10. `AbortSignal` przekazywany do `fetch` (kontroler `AbortController` tworzony per wywołanie).
+11. Błąd po udanej stronie — `showError` + nawigacja na `/error`, książki NIE są zapisywane do magazynu.
+
+### 21.3. Sposób testowania
+
+- Prawdziwy magazyn Redux (`createRootReducer` + `configureStore`), prawdziwe akcje (`storeBooks`, `showError`, `setIsLoading`, `setIsFromNetwork`) i prawdziwe utils (`formatFetchedDataAsBooks`, `getValue`, `isErrorCode`).
+- Mockowane wyłącznie zewnętrzne granice: globalny `fetch` (`vi.stubGlobal`), `useNavigate` (react-router-dom), `useSnackbar` (notistack), `useTranslation` (t zwraca klucz).
+- Łańcuch async `fetch` flushowany przez `await act(async () => setTimeout 0)`.
+
+### 21.4. Wyniki kontroli jakości
+
+- ESLint (plik testowy): 0 problemów.
+- Vitest (plik testowy): 11/11 testów przeszło.
+- TypeScript (`npx tsc --noEmit`): 0 błędów.
+- Pełna suite: 38 plików / 357 testów — wszystkie przeszły.
+- Pełny ESLint: 0 błędów, 6 ostrzeżeń — wszystkie wcześniej istniejące w plikach produkcyjnych/starych testach (useDelayedCondition, useFetchBooks.ts:176, useGetBookTableData, useGetEndpoints, usePersistDetailsURL, filtrate.test.ts); żadne w nowym pliku testowym.
+
+### 21.5. Podejrzane zachowania produkcyjne (ZGŁASZANE, NIE NAPRAWIANE)
+
+1. `recursiveFetch()` wywoływane rekurencyjnie BEZ `await` — łańcuch rekurencji nie jest czekany, co osłabia gwarancje zakończenia operacji i propagacji błędów.
+2. `if (response.items)` jest prawdziwe dla `{ items: [] }` — pusta tablica nie kończy rekurencji; przy stałej odpowiedzi API z pustymi `items` hook rekuruje w nieskończoność (testy zgłaszają OOM stacku).
+3. `INITIAL_FETCH_SUMMARY` to współdzielony, mutowany const na poziomie modułu — `handleError` nadpisuje jego pola między wywołaniami hooka.
+4. `handleSuccess` wywołuje `controller.abort()` po zakończeniu pobierania, a zwracany z hooka cleanup `() => controller.abort()` nigdy nie jest wywoływany przez konsumenta hooka.
+5. `errorReducer` gubi pole `isError` z payloadu `showError` (przechowuje tylko `errorMessage`).
+6. `handleError` wywołuje `console.error("Error details:", error)` — testy wyciszają tylko console.error, nie jest to zmiana produkcyjna.
+
+### 21.6. Lista zmienionych plików
+
+- Nowy: `src/hooks/useFetchBooks.test.tsx`
+- Zmodyfikowany: `ZOO_REPORT.md` (dopisanie sekcji 21, append-only)
+
