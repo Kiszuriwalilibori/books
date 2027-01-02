@@ -339,3 +339,49 @@ Razem: 18 nowych testow.
 ### 12.6. Podsumowanie
 
 Etap 1 planu testow komponentow Redux zrealizowany: cztery nowe pliki testowe obok zrodel, 18 testow opartych o prawdziwe reducery, swiezy store i prawdziwy Provider, deterministyczne fake timers. Kod produkcyjny i istniejace testy bez zmian.
+
+## 13. Etap 2 testow komponentow Redux
+
+### 13.1. Utworzone pliki
+
+| Plik | Liczba testow |
+|------|---------------|
+| src/components/NavigationFactory/NavigationFactory.test.tsx | 5 |
+| src/pages/BooksPage/components/RemoveBookModal.test.tsx | 5 |
+| src/pages/BooksPage/components/BooksTableHeader.test.tsx | 4 |
+| src/pages/ErrorPage.test.tsx | 6 |
+
+Razem: 20 nowych testow.
+
+### 13.2. Infrastruktura testow
+
+- Kazdy plik: `// @vitest-environment jsdom`, prawdziwe reducery przez `createRootReducer()` (9 reducerow), `createTestStore()` z ta sama konfiguracja `serializableCheck.ignoredActions` co w AppProvider.test.tsx.
+- Swiezy store dla kazdego testu, render w prawdziwym `<Provider store={testStore}>`.
+- Brak mockow react-redux, reducerow i akcji; fake timers Vitest (`vi.useFakeTimers()` / `vi.advanceTimersByTime()` w `act()`) dla debounce 200 ms i opoznienia 3000 ms; `vi.useRealTimers()` w `afterEach`.
+- Redux Persist nie byl potrzebny - nie usewany w tych testach.
+
+### 13.3. Zakres testow
+
+- **NavigationFactory**: render na trasie /books (link + Pagination + FiltersVisibilityToggler); null na nieznanej trasie; wylaczone przyciski previous/next przy pustym stanie details; debounce 200 ms showPreviousDetails po kliknieciu (199 ms brak dispatchu, 200 ms dispatch); re-render po rzeczywistej zmianie stanu (fetchDetails -> previous button enabled).
+- **RemoveBookModal**: brak widocznosci przy starcie; widoczny po dispatchu showRemoveBookModal; debounce 200 ms zamykania (cancel button); debounce 200 ms usuwania ksiazki (confirm button -> removeBook + closeRemoveBookModal); bezposredni dispatch closeRemoveBookModal natychmiast zamyka modal.
+- **BooksTableHeader**: render 6 naglowkow bez markerow sortowania; debounce 200 ms sortBooks po kliknieciu kolumny; przełaczenie kierunku sortowania przy ponownym kliknieciu tej samej kolumny; re-render po bezposrednim dispatchu sortBooks (marker w naglowku).
+- **ErrorPage**: render z pustym komunikatem przy braku bledu; wyswietlanie komunikatu po dispatchu showError; brak nawigacji przed 3000 ms; nawigacja po 3000 ms (timer useEffect); debounce 200 ms klikniecia w obszar komunikatu; sprzatanie timera po odmontowaniu.
+
+### 13.4. Rozbieznosci wzgledem planu
+
+- **BooksTableFilter**: komponent importuje `useSelector` z glebokiej sciezki `react-redux/es/hooks/useSelector`, co w srodowisku testowym tworzy oddzienna instancje modulu i powoduje blad `uSES not initialized!` (Provider nie udostepnia kontekstu dla tej instancji). Nie mozna przetestowac tego komponentu bez zmiany kodu produkcyjnego lub konfiguracji vitest. Plik testowy nie zostal utworzony.
+- **NavigationFactory**: plan zakladal testy visibility przyciskow previous/next na podstawie selectorow; rzeczywista implementacja uzywa `disabled` (nie widocznosci), a `fetchDetails` (nie `showRemoveBookModal`) wypelnia liste ksiazek w details. Testy dopasowane do rzeczywistego zachowania.
+- **BooksTableHeader**:klikniecie na `<th>` uzywa `e.target.cellIndex` do okreslenia kolumny; po re-renderze po pierwszym dispatchu referencja do elementu moze byc nieaktualna - testy ponownie wyszukuja element po kazdym kliknieciu.
+
+### 13.5. Wyniki kontroli
+
+| Kontrola | Wynik |
+|----------|-------|
+| Testy per plik (4 pliki) | 20/20 zaliczone |
+| ESLint (4 nowe pliki) | 0 problemow (po usunieciu BOM z RemoveBookModal.test.tsx) |
+| Pelna suite | 26 plikow / 289 testow zaliczone |
+| TypeScript (`npx tsc --noEmit`) | 0 bledow |
+
+### 13.6. Podsumowanie
+
+Etap 2 planu testow komponentow Redux zrealizowany w czesci: cztery nowe pliki testowe obok zrodel, 20 testow opartych o prawdziwe reducery, swiezy store i prawdziwy Provider, deterministyczne fake timers. Komponent BooksTableFilter nie zostal przetestowany z powodu problemu z glebokim importem react-redux w kodzie produkcyjnym. Kod produkcyjny i istniejace testy bez zmian.
