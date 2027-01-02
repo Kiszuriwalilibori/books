@@ -293,3 +293,49 @@ Izolacja testów AppProvider została zapewniona przez świeży store (`createTe
 ### 11.8. Aktualizacja: synchronizacja rehydratacji
 
 W teście rehydratacji Redux Persist arbitralne opóźnienie ``setTimeout(50)`` zostało zastąpione deterministycznym oczekiwaniem na rzeczywiste zakończenie rehydratacji przez publiczne API redux-persist: ``persistor.subscribe()`` z sprawdzeniem ``persistor.getState().bootstrapped``. Zmiana nie wpłynęła na zakres innych testów ani na kod produkcyjny; sprzątanie w ``finally`` (``persistor.pause()`` + ``await persistor.flush()``) pozostało bez zmian. Weryfikacja: testy pliku 30/30, ESLint 0 problemów, ``tsc --noEmit`` 0 błędów.
+
+## 12. Etap 1 testow komponentow Redux
+
+### 12.1. Utworzone pliki
+
+| Plik | Liczba testow |
+|------|---------------|
+| src/components/NavigationFactory/Pagination/Pagination.test.tsx | 4 |
+| src/components/LoadingIndicator/LoadingIndicator.test.tsx | 4 |
+| src/components/NavigationFactory/FiltersVisibilityToggler.test.tsx | 6 |
+| src/pages/BooksPage/components/buttons/RemoveBookButton.test.tsx | 4 |
+
+Razem: 18 nowych testow.
+
+### 12.2. Infrastruktura testow
+
+- Kazdy plik: `// @vitest-environment jsdom`, prawdziwe reducery przez `createRootReducer()` (9 reducerow), `createTestStore()` z ta sama konfiguracja `serializableCheck.ignoredActions` co w AppProvider.test.tsx.
+- Swiezy store dla kazdego testu, render w prawdziwym `<Provider store={testStore}>`.
+- Brak mockow react-redux, reducerow i akcji; fake timers Vitest (`vi.useFakeTimers()` / `vi.advanceTimersByTime()` w `act()`) dla debounce 200 ms i opoznienia 1000 ms; `vi.useRealTimers()` w `afterEach`.
+- Redux Persist nie byl potrzebny - nie usewany w tych testach.
+
+### 12.3. Zakres testow
+
+- **Pagination**: numberOfPages = 0 -> nic nie renderowane; renderowanie stron na podstawie stanu Redux; klikniecie strony aktualizuje `currentPageNumber` w store; zmiana stanu w store -> re-render (aria-current).
+- **LoadingIndicator**: isLoading = false -> brak `role="progressbar"`; true -> brak indykatora przed 1000 ms; po 1000 ms -> indykator widoczny; tranzycja false -> true przez prawdziwy dispatch `setIsLoading`.
+- **FiltersVisibilityToggler**: poczatkowe `aria-expanded` zgodne z realnym stanem (`areFiltersVisible: true`); brak zmiany Redux przed 200 ms; po 200 ms `areFiltersVisible` = false i `aria-expanded` = false; drugie klikniecie przywraca true; dwa szybkie klikniecia = jeden dispatch (trailing debounce); bezposredni dispatch aktualizuje `aria-expanded`.
+- **RemoveBookButton**: przycisk renderowany z `aria-label="removeBook"` i `data-content` = bookID; poczatkowy stan `removeBookModal` = `{ isRemoveBookModalVisible: false, book: null }`; brak zmiany przed 200 ms; po 200 ms prawdziwy reducer ustawia `isRemoveBookModalVisible: true` i `book: { id: bookID }`.
+
+### 12.4. Rozbieznosci wzgledem planu
+
+- Plan zakladal poczatkowe `aria-expanded="false"` dla FiltersVisibilityToggler, natomiast realny `filtersVisibilityReducer` ma `initialState.areFiltersVisible = true`. Testy asertuja rzeczywiste zachowanie (poczatkowo true, pierwsze klikniecie -> false).
+- Test znikania wskaźnika LoadingIndicator po uplywie duration celowo nie zostal dodany (zgodnie z poleceniem - zaleznosc od arbitralnych opoznien).
+- W Pagination nazwy dostepne MUI roznia sie dla biezacej strony (`aria-label="page N"`, `aria-current="true"`) i pozostalych (`aria-label="Go to page N"`) - asercje dopasowane do rzeczywistego DOM.
+
+### 12.5. Wyniki kontroli
+
+| Kontrola | Wynik |
+|----------|-------|
+| Testy per plik (4 pliki) | 18/18 zaliczone |
+| ESLint (4 nowe pliki) | 0 problemow |
+| Pelna suite | 22 plikow / 269 testow zaliczone |
+| TypeScript (`npx tsc --noEmit`) | 0 bledow |
+
+### 12.6. Podsumowanie
+
+Etap 1 planu testow komponentow Redux zrealizowany: cztery nowe pliki testowe obok zrodel, 18 testow opartych o prawdziwe reducery, swiezy store i prawdziwy Provider, deterministyczne fake timers. Kod produkcyjny i istniejace testy bez zmian.
