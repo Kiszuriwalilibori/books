@@ -385,3 +385,67 @@ Razem: 20 nowych testow.
 ### 13.6. Podsumowanie
 
 Etap 2 planu testow komponentow Redux zrealizowany w czesci: cztery nowe pliki testowe obok zrodel, 20 testow opartych o prawdziwe reducery, swiezy store i prawdziwy Provider, deterministyczne fake timers. Komponent BooksTableFilter nie zostal przetestowany z powodu problemu z glebokim importem react-redux w kodzie produkcyjnym. Kod produkcyjny i istniejace testy bez zmian.
+## 14. Test komponentu BooksTableFilter - rozwiazanie problemu uSES
+
+### 14.1. Przyczyna problemu
+
+Komponent `src/pages/BooksPage/components/BooksTableFilter.tsx` importuje hook
+`useSelector` z glebokiej sciezki `react-redux/es/hooks/useSelector`. Paket
+`react-redux@8.1.3` uruchamia inicjalizacje shima `useSyncExternalStore`
+(funkcja `initializeUseSelector`) jednorazowo jako efekt uboczny importu glownego
+punktu wejscia (`es/index.js` lub `lib/index.js`). Modul `es/hooks/useSelector`
+sam w sobie nie wykonuje tej inicjalizacji - gdy jest importowany bezposrednio
+(traktowany jako osobna instancja modulu przez Vite), jego zmienna
+`useSyncExternalStoreWithSelector` pozostaje rowna `notInitialized`, co
+powoduje blad `Error: uSES not initialized!` podczas renderowania komponentu
+w srodowisku testowym (Provider z `react-redux` inicjalizuje tylko swoja
+instancje modulu).
+
+### 14.2. Zastosowane rozwiazanie
+
+Zmiana wylacznie w konfiguracji Vitest (`vitest.config.mts`), bez zmian w kodzie
+produkcyjnym: alias `resolve.alias` przekierowuje import
+`react-redux/es/hooks/useSelector` na glowny punkt wejscia modulu
+(`node_modules/react-redux/es/index.js`). dzieki temu caly graph modurow
+korzysta z jednej, poprawnie zainicjalizowanej instancji react-redux - jest to
+rowniez zachowanie, ktoreosiagaja bundlery produkcyjne (pojedynczy graph modulu
+pakietu). Nie modyfikowano `useSelector`, reducerow, selektorow ani akcji; test
+uzywa prawdziwego `<Provider>`, swizego store i 9 prawdziwych reducerow.
+
+Uwaga: alias musi byc stringiem (`find: "react-redux/es/hooks/useSelector"`),
+a nie regexem - regex nie zostal poprawnie dopasowany przez resolver Vite w
+tym scenariuszu.
+
+### 14.3. Zakres testow
+
+Nowy plik: `src/pages/BooksPage/components/BooksTableFilter.test.tsx`
+(6 testow):
+
+1. renderowanie obszaru filtrów (`#FiltrationArea`) gdy `areFiltersVisible = true`
+2. brak obszaru filtrów po rzeczywistym dispatchu `toggleFiltersVisibility`
+3. dokladnie 6 pol filtrowych zgodnych z `columns.fields`
+   (title, authors, language, categories, subtitle, publishedDate), 6 komorek `<td>`
+4. rzeczywisty dispatch `filterBooks` przy zmianie wartosci (`{ authors: "Adam" }`)
+5. usuniecie pustych pol z filtru (`removeEmptyFields` -> pusty obiekt po wyczyszczeniu)
+6. aktualizacja stanu Redux przy kolejnych zmianach w roznych polach oraz ignorowanie
+   payloadu rownego biezacemu filtrowi (zachowanie `booksReducer.filterBooks`)
+
+### 14.4. Wyniki kontroli
+
+- Testy pliku: 6/6 przechodza
+- ESLint (plik testu + `vitest.config.mts`): 0 problemow
+- Pelna suite: 27 plikow / 295 testow przechodza (brak efektow ubocznych aliasu)
+- TypeScript (`npx tsc --noEmit`): 0 bledow
+
+### 14.5. Ograniczenia
+
+- Alias obowiazuje wylacznie dla uruchomien Vitest; w buildzie produkcyjnym
+  (webpack/CRA) problem nie wystepuje, gdyz bundlery traktuja glebokie importy
+  i glowny punkt wejscia jako czesc jednego graphu modurow - jednak zalecana
+  dlugoterminowo jest korekta importu w kodzie produkcyjnym na
+  `import { useSelector } from "react-redux"` (wymaga decyzji wlasciciela).
+- Testy weryfluja zachowanie komponentu w srodowisku jsdom z react-hook-form
+  (`register`/`getValues`); struktura DOM (id pol = nazwy kolumn) zostala
+  potwierdzona empirycznie, bez odpytywania po etykiecie (FilterField ukrywa
+  skurczona etyquette przez CSS).
+
