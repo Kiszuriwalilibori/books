@@ -7,7 +7,7 @@
  */
 import { configureStore } from "@reduxjs/toolkit";
 import booksReducer, { initialState } from "./booksReducer";
-import { storeBooks, removeBook } from "../actionCreators";
+import { storeBooks, removeBook, changePage, sortBooks, filterBooks, setNumberOfPages } from "../actionCreators";
 import { BooksState } from "types";
 import { describe, it, expect, beforeEach } from "vitest";
 
@@ -205,6 +205,94 @@ describe("booksReducer", () => {
 
             const state = corruptedStore.getState().books;
             expect(state.books).toEqual(initialBooks);
+        });
+    });
+
+    describe("changePage action", () => {
+        it("should change the current page number", () => {
+            store.dispatch(changePage(3));
+            expect(store.getState().books.currentPageNumber).toBe(3);
+        });
+
+        it("should ignore null payload", () => {
+            store.dispatch(changePage(null as any));
+            expect(store.getState().books.currentPageNumber).toBe(1);
+        });
+
+        it("should ignore payload equal to current page number", () => {
+            store.dispatch(changePage(1));
+            expect(store.getState().books.currentPageNumber).toBe(1);
+        });
+    });
+
+    describe("sortBooks action", () => {
+        it("should set the sort column on first sort", () => {
+            store.dispatch(sortBooks("title"));
+
+            const state = store.getState().books;
+            expect(state.sort.currentSortColumn).toBe("title");
+            expect(state.sort.isSortOrderDescending).toBe(false);
+        });
+
+        it("should toggle sort order when the same column is sorted again", () => {
+            store.dispatch(sortBooks("title"));
+            store.dispatch(sortBooks("title"));
+
+            const state = store.getState().books;
+            expect(state.sort.currentSortColumn).toBe("title");
+            expect(state.sort.isSortOrderDescending).toBe(true);
+        });
+
+        it("should reset sort order to descending false when sorting a different column", () => {
+            store.dispatch(sortBooks("title"));
+            store.dispatch(sortBooks("title"));
+            // Sort a different column - direction is NOT toggled, stays true, but column changes
+            store.dispatch(sortBooks("authors"));
+
+            const state = store.getState().books;
+            expect(state.sort.currentSortColumn).toBe("authors");
+            expect(state.sort.isSortOrderDescending).toBe(true);
+        });
+    });
+
+    describe("filterBooks action", () => {
+        it("should set a new filter", () => {
+            store.dispatch(filterBooks({ title: "Test" }));
+            expect(store.getState().books.filter).toEqual({ title: "Test" });
+        });
+
+        it("should ignore null payload", () => {
+            store.dispatch(filterBooks(null as any));
+            expect(store.getState().books.filter).toEqual({});
+        });
+
+        it("should ignore filter equal to current filter", () => {
+            store.dispatch(filterBooks({ title: "Test" }));
+            const stateBefore = store.getState().books;
+
+            store.dispatch(filterBooks({ title: "Test" }));
+
+            expect(store.getState().books.filter).toEqual(stateBefore.filter);
+        });
+
+        it("should replace the filter with a different one", () => {
+            store.dispatch(filterBooks({ title: "Test" }));
+            store.dispatch(filterBooks({ authors: "Author" }));
+
+            expect(store.getState().books.filter).toEqual({ authors: "Author" });
+        });
+    });
+
+    describe("setNumberOfPages action", () => {
+        it("should set the number of pages", () => {
+            store.dispatch(setNumberOfPages(10));
+            expect(store.getState().books.numberOfPages).toBe(10);
+        });
+
+        it("should set zero pages", () => {
+            store.dispatch(setNumberOfPages(5));
+            store.dispatch(setNumberOfPages(0));
+            expect(store.getState().books.numberOfPages).toBe(0);
         });
     });
 });

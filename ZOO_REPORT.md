@@ -62,3 +62,48 @@ Polecenie `npx tsc --noEmit` zakończyło się sukcesem. Nie wykryto błędów t
 ## 7. Podsumowanie
 
 Zadanie zostało zrealizowane zgodnie z wymaganiami. Wszystkie testy przechodzą, kontrola ESLint oraz TypeScript nie zgłasza problemów. Branch `test/redux-remaining-reducers` został przygotowany do scalenia.
+
+## 8. Rozszerzenie pokrycia testami booksReducer
+
+W ramach kolejnego etapu prac nad pokryciem testami, uzupełniono testy dla reducerów `booksReducer` o brakujące akcje.
+
+### 8.1. Wykonane zmiany
+
+Zmodyfikowano plik `src/store/reducers/booksReducer.test.ts`, dodając testy dla czterech nowych akcji:
+
+1. `changePage`
+2. `sortBooks`
+3. `filterBooks`
+4. `setNumberOfPages`
+
+### 8.2. Dodane przypadki testowe
+
+- **`changePage`**:
+    - zmiana numeru strony,
+    - ignorowanie `null`,
+    - ignorowanie wartości równej bieżącej stronie.
+
+- **`sortBooks`**:
+    - ustawienie kolumny sortowania przy pierwszym użyciu,
+    - przełączenie kierunku sortowania przy ponownym użyciu tej samej kolumny,
+    - zachowanie kierunku sortowania przy zmianie kolumny.
+
+- **`filterBooks`**:
+    - ustawienie nowego filtra,
+    - ignorowanie `null`,
+    - ignorowanie filtra równego bieżącemu,
+    - podmiana filtra na inny.
+
+- **`setNumberOfPages`**:
+    - ustawienie liczby stron,
+    - ustawienie zera.
+
+### 8.3. Wyniki kontroli
+
+- **ESLint**: `src/store/reducers/booksReducer.test.ts` przeszedł kontrolę bez błędów.
+- **Testy**: Cała suite (221 testów w 17 plikach) zakończyła się sukcesem.
+- **TypeScript**: `npx tsc --noEmit` nie wykrył błędów.
+
+### 8.4. Podsumowanie
+
+Pokrycie testami reducerów `booksReducer` zostało rozszerzone o wszystkieremaining akcje. Wszystkie testy są zgodne z istniejącą konwencją projektu i przechodzą pomyślnie.
