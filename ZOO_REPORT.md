@@ -695,3 +695,67 @@ Utworzono plik testowy `src/store/thunks/thunkFetchFromFavorites.test.ts` (7 tes
 - Zmienione: ZOO_REPORT.md (sekcja 19)
 - Brak zmian w kodzie produkcyjnym i konfiguracji.
 
+## 20. Testy hooków wykorzystujących Web Workery
+
+### 20.1. Utworzone pliki testowe
+
+- `src/hooks/useGetBookTableData/useGetBookTableData.test.tsx` (5 testów)
+- `src/hooks/useGetEndpoints/useGetEndpoints.test.tsx` (9 testów)
+
+### 20.2. Sprawdzane zachowania
+
+**useGetBookTableData:**
+
+- Tworzenie Workera przy montażu (jedno wywołanie `new Worker`)
+- Wysyłanie wiadomości `postMessage({ args, books })` przy montażu
+- Obsługa `onmessage` – aktualizacja stanu hooka oraz dispatch `changePage` / `setNumberOfPages` do prawdziwego store
+- Brak ponownego `postMessage` po zmianie `books` w store (patrz 20.6)
+- Brak wysyłki wiadomości, gdy `window.Worker` jest niedostępne
+- Brak sprzątania (`terminate` nie wywoływane) przy odmontowaniu
+
+**useGetEndpoints:**
+
+- Tworzenie Workera przy montażu
+- Wysyłanie wiadomości `postMessage({ countURL, booksURL })`
+- Ustawianie `isLoading: true` w prawdziwym store przy starcie
+- Obsługa `onmessage` z `notFound` – wyłączenie ładowania i komunikat warning
+- Obsługa `onmessage` z endpointami – aktualizacja zwracanego stanu hooka
+- Obsługa `onmessage` z pustą tablicą endpointów – komunikat warning
+- Obsługa `onmessage` z `e.data.error` – komunikat error (ładowanie NIE wyłączane – patrz 20.6)
+- Obsługa zdarzenia `onerror` – komunikat error z prefiksem "GetEndpointsWorker wywołał błąd: "
+- Brak wysyłki wiadomości, gdy `window.Worker` jest niedostępne
+- Brak sprzątania (`terminate` nie wywoływane) przy odmontowaniu
+
+### 20.3. Sposób testowania Web Workerów
+
+- Vitrst w środowisku jsdom nie obsługuje konstrukcji `new Worker(new URL("./xWorker.ts", import.meta.url))`, dlatego granicę Web Workera zamockowano na poziomie modułu memoizującego Workera (`vi.mock("./useGetWorker")` w obu katalogach hooków).
+- Mock Workera to obiekt `{ onmessage, onerror, postMessage: vi.fn(), terminate: vi.fn() }`; instancje gromadzone są w tablicy `workerInstances`, co pozwala symulować wiadomości przychodzące (`worker.onmessage!(...)`) oraz błędy (`worker.onerror!(...)`) wewnątrz `act()`.
+- `window.Worker` ustawiane w `beforeEach` (hooki sprawdzają `if (window.Worker)` jako warunek istnienia wsparcia przeglądarki).
+- Logika hooków, Reacta i Reduxa nie była mockowana – używany jest prawdziwy store (`createTestStore` z 9 reducerami), prawdziwe akcje (`storeBooks`, `changePage`, `setNumberOfPages`, `setIsLoading`) oraz prawdziwy hook `useMessage` (zmockowany wyłącznie `notistack.useSnackbar`, co daje kontrolę nad wywołaniami `enqueueSnackbar`).
+
+### 20.4. Zastosowane mocki i uzasadnienie
+
+- `./useGetWorker` (moduł memoizacji Workera) – jedyny mock związany z Workerem; Vitrst nie implementuje dedykowanego parsowania `new Worker(new URL(...))` w środowisku jsdom.
+- `notistack` (`useSnackbar`) – granica zewnętrznej biblioteki powiadomień; `enqueueSnackbar` jako `vi.fn()` pozwala asertować treści i warianty komunikatów.
+- Brak mocków dla: hooków produkcyjnych, Reacta, react-redux, reducerów, akcji, selectorów.
+
+### 20.5. Wyniki kontroli jakości
+
+- Testy obu plików: 14/14 przechodzi (`npx vitest run` na obu plikach).
+- Pełna suita: 37 plików / 346 testów – wszystkie przechodzą (`npm run test:run`).
+- ESLint obu nowych plików: 0 błędów, 0 ostrzeżeń.
+- `npx tsc --noEmit`: 0 błędów (po usunięciu nieużywanego importu React z `useGetBookTableData.test.tsx` – automatyczny runtime JSX nie wymaga tego importu).
+
+### 20.6. Podejrzane zachowania produkcyjne (ZGŁASZANE, NIE NAPRAWIANE)
+
+1. **`useGetBookTableData` – kolejność `postMessage` przed `onmessage`:** w `useEffect` hook najpierw wywołuje `getTableDataWorker.postMessage({ args, books })`, a dopiero potem przypisuje `getTableDataWorker.onmessage`. Jeśli Worker odpowie synchronicznie lub wcześniej niż zostanie przypisany handler, odpowiedź może zostać zgubiona. Kolejność nie była zmieniana w kodzie produkcyjnym – odnotowana zgodnie z poleceniem zadania.
+2. **`useGetBookTableData` – brak reaktywności na zmianę `books`:** test wykazał, że dispatch `storeBooks` zmienia `state.books.books`, ale efekt hooka (zależny od `[getTableDataWorker, args, books]`) nie uruchamia się ponownie – `postMessage` nie jest wywoływane po zmianie książek. Prawdopodobna przyczyna: `useSelector(booksSelector, shallowEqual)` nie wymusza re-renderu w sposób uruchamiający efekt lub memoizacja selektora. Zachowanie udokumentowane techem, nie naprawiane.
+3. **`useGetEndpoints` – ładowanie nie wyłączane w ścieżce `e.data.error`:** gdy Worker zwraca `{ error: message }`, hook wyświetla komunikat błędu, ale nie wywołuje `setIsLoading(false)` – stan ładowania pozostaje `true`. Test aserduje到这个 fakcie (oczekiwane `isLoading === true`), co dokumentuje podejrzane zachowanie. Ścieżka `notFound` poprawnie wyłącza ładowanie. Nie naprawiane.
+4. **Brak sprzątania Workera w obu hookach:** przy odmontowaniu komponentu `terminate` nie jest wywoływane, a `onmessage`/`onerror` nie są odłączane. Testy aserują brak `terminate` (zgodnie z implementacją).
+
+### 20.7. Lista zmienionych plików
+
+- `src/hooks/useGetBookTableData/useGetBookTableData.test.tsx` (nowy)
+- `src/hooks/useGetEndpoints/useGetEndpoints.test.tsx` (nowy)
+- `ZOO_REPORT.md` (Sekcja 20)
+
